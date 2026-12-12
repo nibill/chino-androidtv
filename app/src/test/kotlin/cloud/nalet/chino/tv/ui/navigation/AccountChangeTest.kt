@@ -1,17 +1,37 @@
 package cloud.nalet.chino.tv.ui.navigation
 
 import android.content.Context
+import android.view.KeyEvent as NativeKeyEvent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -89,17 +109,18 @@ class AccountChangeTest {
         hostAt(startDestination(serverConfigured = true, store.snapshotBlocking()))
     }
 
-    /** The app on the store as it is, started at [start]. */
-    private fun hostAt(start: String) {
+    /** The app on the store as it is, started at [start], with [onHome] and
+     *  [onSettings] on those screens. */
+    private fun hostAt(start: String, onHome: @Composable () -> Unit = {}, onSettings: @Composable () -> Unit = {}) {
         val boot = store.snapshotBlocking()
         compose.setContent {
             nav = rememberNavController()
             ChinoTvTheme {
                 AccountNavHost(nav, store, boot, startDestination = start, forgetAccount = settings::forget) {
                     composable(Routes.SERVER) {}
-                    composable(Routes.LIBRARY) {}
+                    composable(Routes.LIBRARY) { onHome() }
                     composable(Routes.AUTH) {}
-                    composable(Routes.SETTINGS) {}
+                    composable(Routes.SETTINGS) { onSettings() }
                     composable(Routes.SERVER_CHANGE) {}
                 }
             }
@@ -402,6 +423,57 @@ class AccountChangeTest {
             assertEquals(Routes.SETTINGS, nav.currentDestination?.route)
             assertEquals(Routes.LIBRARY, nav.previousBackStackEntry?.destination?.route)
         }
+    }
+
+    /** An item of a screen that has the focus, as the remote finds it. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Composable
+    private fun FocusedItem(modifier: Modifier) {
+        val focus = remember { FocusRequester() }
+        val inputMode = LocalInputModeManager.current
+        Box(modifier = Modifier.size(100.dp).focusRequester(focus).then(modifier))
+        LaunchedEffect(Unit) {
+            inputMode.requestInputMode(InputMode.Keyboard)
+            focus.requestFocus()
+        }
+    }
+
+    private fun ok(action: Int, repeat: Int = 0) {
+        compose.onRoot().performKeyPress(KeyEvent(NativeKeyEvent(0L, 0L, action, NativeKeyEvent.KEYCODE_DPAD_CENTER, repeat)))
+        compose.waitForIdle()
+    }
+
+    /** The guard of a held OK ([OkPress]) is the app's: on the navigation
+     *  every screen of it is in. */
+    @Test
+    fun `a held OK that opened a screen presses nothing there, and the next press does`() {
+        runBlocking {
+            store.addOrUpdate(account("parent"))
+            store.setActive("parent")
+        }
+        var pressed = 0
+        hostAt(
+            Routes.LIBRARY,
+            // Opens settings on OK's way down, as a row or a notice opens its page.
+            onHome = {
+                FocusedItem(
+                    Modifier.onKeyEvent { e ->
+                        val down = e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0
+                        if (down) nav.navigate(Routes.SETTINGS)
+                        down
+                    }.focusable(),
+                )
+            },
+            onSettings = { FocusedItem(Modifier.clickable { pressed++ }) },
+        )
+        ok(NativeKeyEvent.ACTION_DOWN)
+        assertEquals(Routes.SETTINGS, nav.currentDestination?.route)
+        ok(NativeKeyEvent.ACTION_DOWN, repeat = 1)
+        ok(NativeKeyEvent.ACTION_UP)
+        assertEquals("settings' first control was pressed by the OK that opened settings", 0, pressed)
+        ok(NativeKeyEvent.ACTION_DOWN)
+        ok(NativeKeyEvent.ACTION_UP)
+        assertEquals(1, pressed)
     }
 
     @Test

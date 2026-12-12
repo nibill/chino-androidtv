@@ -14,7 +14,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
@@ -204,7 +203,6 @@ fun ChinoTvNavHost(container: AppContainer) {
     }
     val snapshot = bootState.accounts
     val navController = rememberNavController()
-    val okPress = remember { OkPress() }
     // The bell in every top bar: the person's notices, and the way to them.
     // Building it builds no API client (AppContainer.notices) — only the
     // bell, on the screens that exist once signed in, asks for notices.
@@ -356,9 +354,8 @@ fun ChinoTvNavHost(container: AppContainer) {
         // same user. Without the latter they'd hit a wall of API 401s and a
         // black library. Who's watching is among AccountNavHost's own routes.
         // An account the server deleted is signed out with the toast
-        // "Account deleted" (DeletedAccounts). A press of OK does nothing on
-        // a screen it opened (OkPress).
-        Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { okPress.drops(it, navController.currentBackStackEntry?.id) }) {
+        // "Account deleted" (DeletedAccounts). And AccountNavHost sees every
+        // press of OK: it does nothing on a screen it opened (OkPress).
         AccountNavHost(
             navController,
             container.accountStore,
@@ -814,7 +811,6 @@ fun ChinoTvNavHost(container: AppContainer) {
                     },
                 )
             }
-        }
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -117,7 +118,9 @@ internal fun StartOverOnAccountChange(nav: NavHostController, now: AccountStore.
  * [forgetAccount] takes what the TV keeps of an account removed on who's
  * watching. Each account in [deleted], signed out because it was deleted, is
  * said in the toast "Account deleted", over the screen the app started over
- * on: who's watching, or sign-in.
+ * on: who's watching, or sign-in. A press of OK belongs to the screen it went
+ * down on: on a screen it opened, its repeats and its release do nothing
+ * ([OkPress]).
  */
 @Composable
 internal fun AccountNavHost(
@@ -135,7 +138,8 @@ internal fun AccountNavHost(
     LaunchedEffect(deleted) {
         deleted.collect { toast = ACCOUNT_DELETED_TOAST }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    val okPress = remember { OkPress() }
+    Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { okPress.drops(it, nav.currentBackStackEntry?.id) }) {
         // The screens fill the TV; the toast lies over them.
         NavHost(navController = nav, startDestination = startDestination, modifier = Modifier.fillMaxSize()) {
             composable(Routes.PICKER) { ShellScreen { WhoIsWatching(nav, accountStore, forgetAccount) } }
