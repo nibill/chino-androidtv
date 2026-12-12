@@ -547,6 +547,27 @@ class AddonPagesScreenTest {
     }
 
     @Test
+    fun `zaentrum 724 more holds the focus on the rail while the list is asked for, then gives it to the first page`() {
+        val reads = ListedReads(emptyList(), ListKnown.Waiting) { c, _ -> answers(c) }
+        show(reads, "more")
+        assertFocusOn("while the list is asked for", "Home")
+        setList(reads, all, ListKnown.Answered)
+        assertFocusOn("the list answered", "discover · requests")
+    }
+
+    @Test
+    fun `zaentrum 724 more leaves the focus where the person moved it while the list was asked for`() {
+        val reads = ListedReads(emptyList(), ListKnown.Waiting) { c, _ -> answers(c) }
+        show(reads, "more")
+        assertFocusOn("while the list is asked for", "Home")
+        press(Key.DirectionDown)
+        assertFocusOn("DOWN on the rail", "Movies")
+        setList(reads, all, ListKnown.Answered)
+        compose.onNodeWithContentDescription("discover · requests").assertExists()
+        assertFocusOn("the list answered", "Movies")
+    }
+
+    @Test
     fun tryAgainForTheListLeavesTheFocusWhereThePersonMovedIt() {
         val reads = ListedReads(emptyList(), ListKnown.Waiting) { c, _ -> answers(c) }
         show(reads, page(discover))

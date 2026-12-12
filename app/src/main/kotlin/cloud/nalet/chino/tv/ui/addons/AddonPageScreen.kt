@@ -98,7 +98,6 @@ import cloud.nalet.chino.tv.ui.theme.holdsFocus
 import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
-import cloud.nalet.chino.tv.ui.theme.requestSoon
 
 /*
  * An addon's pages on a TV (docs/chino, addons in the apps, 19.5.3 to
@@ -195,7 +194,9 @@ internal fun moreBackKey(c: Contribution): String = "more/${c.addon}/${c.key}"
 /**
  * **more**: the pages the server offers, in the list's order, four at the
  * most - each with its icon, its title and the addon's name at its end. The
- * focus starts on the first; back from a page, on that page's item. OK opens
+ * focus starts on the first; back from a page, on that page's item. While
+ * the list is still asked for, the rail holds it - **more**, else Home - and
+ * where the person moves it meanwhile, it stays where they put it. OK opens
  * a page ([onOpen]). Once the list is known without a page, the TV goes back
  * one step ([onGone]), once.
  */
@@ -204,6 +205,8 @@ fun MoreScreen(nav: FrameNav, activeAccount: Account?, onOpen: (Contribution) ->
     val view = contributionsView()
     val pages = pagesInMore(view.contributions)
     val back = rememberReturnFocus()
+    val held = rememberHeldFocus()
+    back.keptBy(held)
     val railFocus = remember { FocusRequester() }
     val first = remember { FocusRequester() }
     val gone by rememberUpdatedState(onGone)
@@ -215,12 +218,18 @@ fun MoreScreen(nav: FrameNav, activeAccount: Account?, onOpen: (Contribution) ->
         }
     }
     LaunchedEffect(pages.isNotEmpty()) {
-        if (pages.isEmpty()) return@LaunchedEffect
+        // While no page shows, the rail holds the focus, so that something
+        // has it at every moment (zaentrum/zaentrum#724).
+        if (pages.isEmpty()) {
+            held.give(railFocus)
+            return@LaunchedEffect
+        }
         // Back to the item whose page it comes back from, where that page is
-        // still offered; else to the first.
-        if (!(back.pending && back.restore())) requestSoon(first)
+        // still offered; else to the first - neither where the person moved
+        // the focus meanwhile.
+        if (!(back.pending && back.restore())) held.give(first)
     }
-    AddonFrame(nav, activeAccount, railFocus) {
+    AddonFrame(nav, activeAccount, railFocus, held = held) {
         Column(
             modifier = Modifier.fillMaxSize().padding(Shell.Gutter),
             verticalArrangement = Arrangement.spacedBy(12.dp),
