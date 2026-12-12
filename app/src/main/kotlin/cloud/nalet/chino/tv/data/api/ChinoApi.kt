@@ -878,7 +878,10 @@ data class FeedbackReport(
 data class FeedbackResponse(
     /** Server-side bug ticket id. */
     val id: Long,
-    val url: String,
+    /** The ticket's link, where the server names it: absent, null or empty
+     *  where its tracker is not to be named to the app (16.C26) - the
+     *  report was filed all the same. Nothing in the app depends on it. */
+    val url: String? = null,
     /** True when the server deduplicated onto an existing ticket (HTTP 200)
      *  instead of opening a new one (HTTP 201). */
     val duplicate: Boolean = false,
