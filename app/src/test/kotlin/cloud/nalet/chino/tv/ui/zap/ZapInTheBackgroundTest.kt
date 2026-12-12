@@ -15,12 +15,15 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import cloud.nalet.chino.tv.data.LocalServer
 import cloud.nalet.chino.tv.data.api.ChinoApi
+import cloud.nalet.chino.tv.data.api.TelemetryBatch
+import cloud.nalet.chino.tv.data.api.TelemetryEvent
 import cloud.nalet.chino.tv.data.auth.ActiveChoice
 import cloud.nalet.chino.tv.data.auth.StreamTokenManager
 import cloud.nalet.chino.tv.data.model.Item
 import cloud.nalet.chino.tv.data.model.ItemsPage
 import cloud.nalet.chino.tv.data.telemetry.Telemetry
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import kotlin.random.Random
 
@@ -61,13 +65,17 @@ class ZapInTheBackgroundTest {
     /** chino-api with three titles to zap through, and nothing else. */
     private val api = java.lang.reflect.Proxy.newProxyInstance(
         ChinoApi::class.java.classLoader, arrayOf(ChinoApi::class.java),
-    ) { _, method, _ ->
+    ) { _, method, args ->
         when (method.name) {
             "listItems" -> ItemsPage(
                 listOf("Harbour Light", "Paper Station", "Quiet Orchard").mapIndexed { i, title ->
                     Item(id = "z$i", title = title, kind = "movie", year = 2010 + i, durationMs = 5_400_000)
                 },
             )
+            "postTelemetry" -> {
+                events += (args[0] as TelemetryBatch).events
+                Unit
+            }
             "hashCode" -> 0
             "equals" -> false
             "toString" -> "the server"
@@ -77,14 +85,21 @@ class ZapInTheBackgroundTest {
 
     private lateinit var viewModel: ZapViewModel
 
+    /** What Zap sends of what was watched. */
+    private val events = CopyOnWriteArrayList<TelemetryEvent>()
+
+    /** The clock Zap measures a card's dwell by. */
+    private var clock = 1_000_000L
+
     /** Zap opened, up to its first channel. */
     private fun zap() {
         viewModel = ZapViewModel(
             api = api,
             streamTokens = StreamTokenManager({ ActiveChoice("viewer", 0) }) { error("no token here") },
-            telemetry = Telemetry(compose.activity) { null },
+            telemetry = Telemetry(compose.activity) { api },
             baseUrl = server.origin,
             random = Random(28),
+            now = { clock },
         )
         compose.setContent { ZapScreen(viewModel = viewModel, onExpand = { _, _ -> }, onHome = {}) }
         // Zap reads off the main thread and is handed back to it: under
@@ -187,5 +202,20 @@ class ZapInTheBackgroundTest {
         press(Key.ChannelDown)
         assertTrue("back on the first channel", player.channel() == first)
         assertTrue("and it plays", compose.runOnIdle { player.playWhenReady })
+    }
+
+    @Test
+    fun `issue 34 a card's dwell counts while Zap is to play, not while it waits paused in the background and after`() {
+        zap()
+        // The channel loads - nothing is answered here - for 3 seconds.
+        compose.runOnIdle { clock += 3_000 }
+        home()
+        compose.runOnIdle { clock += 60_000 }
+        openedAgain()
+        compose.runOnIdle { clock += 30_000 }
+        press(Key.DirectionDown)
+        compose.waitUntil(5_000) { events.any { it.kind.startsWith("zap_dwell") || it.kind.startsWith("zap_skip") } }
+        val dwell = events.single { it.kind.startsWith("zap_dwell") || it.kind.startsWith("zap_skip") }
+        assertEquals("zap_skip" to "3000", dwell.kind to dwell.payload["dwell_ms"])
     }
 }

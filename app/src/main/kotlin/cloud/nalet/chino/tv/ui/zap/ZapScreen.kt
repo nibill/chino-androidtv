@@ -133,8 +133,9 @@ fun ZapScreen(
     val consecutiveErrors = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     DisposableEffect(Unit) {
         val listener = object : Player.Listener {
-            // A card is watched only while its player plays (issue 34).
-            override fun onIsPlayingChanged(isPlaying: Boolean) = viewModel.onPlaying(isPlaying)
+            // A card is watched only while its player is to play, loading
+            // included; not paused, nor in the background (issue 34).
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = viewModel.onPlaying(playWhenReady)
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) consecutiveErrors.intValue = 0
                 if (playbackState == Player.STATE_ENDED) viewModel.onComplete()
@@ -155,6 +156,7 @@ fun ZapScreen(
             }
         }
         player.addListener(listener)
+        viewModel.onPlaying(player.playWhenReady)
         onDispose {
             player.removeListener(listener)
             // Released already where the title's player was built first.

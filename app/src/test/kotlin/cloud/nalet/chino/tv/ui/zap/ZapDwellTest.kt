@@ -21,11 +21,12 @@ import kotlin.random.Random
 
 /**
  * Issue 34: how long a card of Zap was watched, as Zap reports it and learns
- * from it, is the time its player played with the app in front - not the
+ * from it, is the time its player was to play with the app in front - not the
  * time the app was in the background (the remote's Home key), nor the time
- * Zap waited paused after the person came back (issue 28), nor a channel
- * loading. The player is the screen's; here the view model hears from it
- * what the screen's listener passes on, on a clock of the test's.
+ * Zap waited paused after the person came back (issue 28); a channel loading
+ * counts, as the person looks at it. The player is the screen's; here the
+ * view model hears from it what the screen's listener passes on, on a clock
+ * of the test's (ZapInTheBackgroundTest drives the screen itself).
  */
 @RunWith(RobolectricTestRunner::class)
 class ZapDwellTest {
@@ -82,12 +83,13 @@ class ZapDwellTest {
     private fun upToTheFirstCard() = until("the first card") { zap.state.value is ZapUiState.Active }
 
     @Test
-    fun `issue 34 a card's dwell leaves out the time in the background and paused after it`() {
-        upToTheFirstCard()
-        // The channel loads, then plays for 3 seconds.
-        clock += 1_500
+    fun `issue 34 a card's dwell counts its loading and playing, not the time in the background and paused after it`() {
+        // The screen tells the view model the player is to play, as it
+        // listens to it.
         zap.onPlaying(true)
-        clock += 3_000
+        upToTheFirstCard()
+        // The channel loads for 1.5 seconds, then plays for 3.
+        clock += 4_500
         // Home: the player pauses as the app goes to the background, for a
         // minute; back, Zap waits paused for half a minute.
         zap.onPlaying(false)
@@ -98,13 +100,22 @@ class ZapDwellTest {
         zap.onPlaying(false)
         clock += 20_000
         zap.zapNext()
-        assertEquals("zap_skip" to "5000", dwell())
+        assertEquals("zap_skip" to "6500", dwell())
+    }
+
+    @Test
+    fun `issue 34 a card skipped while it loads counts as a fast skip`() {
+        zap.onPlaying(true)
+        upToTheFirstCard()
+        clock += 1_500
+        zap.zapNext()
+        assertEquals("zap_skip_fast" to "1500", dwell())
     }
 
     @Test
     fun `issue 34 a card that plays on until the person zaps counts up to the zap`() {
-        upToTheFirstCard()
         zap.onPlaying(true)
+        upToTheFirstCard()
         clock += 9_000
         zap.zapNext()
         assertEquals("zap_dwell" to "9000", dwell())

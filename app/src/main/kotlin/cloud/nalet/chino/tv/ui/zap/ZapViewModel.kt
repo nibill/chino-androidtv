@@ -268,9 +268,10 @@ class ZapViewModel(
         }
     }
 
-    /** The card's player plays, or stops playing: paused, loading, or the app
-     *  gone to the background, which pauses it (issue 28). Only the time it
-     *  plays is time the card was watched (issue 34). */
+    /** The card's player is to play - playing, or loading what it is to
+     *  play - or is paused: by the person, or as the app went to the
+     *  background (issue 28). Only the time it is to play counts as watching
+     *  the card (issue 34); a card skipped while it loaded was looked at. */
     fun onPlaying(playing: Boolean) = dwell.playing(playing)
 
     /** Classify how long the outgoing card was watched and learn from it. */
@@ -383,41 +384,46 @@ class ZapViewModel(
 }
 
 /**
- * How long a card was watched: the time its player played, from when the
- * card became the one up ([start]) until it is [take]n - not the time it
- * waited paused, loading, or with the app in the background ([playing]).
+ * How long a card was watched: the time its player was to play - playing, or
+ * loading - from when the card became the one up ([start]) until it is
+ * [take]n; not the time it waited paused, or with the app in the background
+ * ([playing]).
  */
 internal class Dwell(private val now: () -> Long) {
     private var up = false
-    private var played = 0L
-    // When the player started playing; null while it doesn't.
+    private var on = false
+    private var counted = 0L
+    // Since when the card up counts; null while it doesn't.
     private var since: Long? = null
 
-    /** A card is up: nothing watched of it yet. Whether the player plays is
-     *  heard anew for it, as it starts the card. */
+    /** A card is up: nothing counted for it yet; it counts from now where
+     *  the player is to play. */
     fun start() {
         up = true
-        played = 0L
-        since = null
+        counted = 0L
+        since = if (on) now() else null
     }
 
-    /** The player plays, or stops playing. */
+    /** The player is to play, or is paused. */
     fun playing(on: Boolean) {
+        this.on = on
+        if (!up) return
         val at = now()
         if (on) {
             if (since == null) since = at
         } else {
-            since?.let { played += at - it }
+            since?.let { counted += at - it }
             since = null
         }
     }
 
-    /** How long the card up played, in ms; null where no card is up. The
+    /** How long the card up counted, in ms; null where no card is up. The
      *  card is done with: nothing more counts for it. */
     fun take(): Long? {
         if (!up) return null
-        playing(false)
+        since?.let { counted += now() - it }
+        since = null
         up = false
-        return played
+        return counted
     }
 }
