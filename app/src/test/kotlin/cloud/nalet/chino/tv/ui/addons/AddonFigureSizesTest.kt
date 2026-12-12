@@ -1,16 +1,17 @@
 package cloud.nalet.chino.tv.ui.addons
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.text.TextLayoutResult
 import cloud.nalet.chino.tv.data.addons.COULDNT_LOAD_PAGE
 import cloud.nalet.chino.tv.data.addons.NOTHING_HERE_YET
@@ -37,8 +38,11 @@ import org.robolectric.annotation.GraphicsMode
 class AddonFigureSizesTest {
     @get:Rule val compose = createComposeRule()
 
+    private lateinit var screen: View
+
     private fun show(content: @Composable () -> Unit) {
         compose.setContent {
+            screen = LocalView.current
             val context = LocalContext.current
             val pictures = remember(context) { paintedPictures(context) }
             CompositionLocalProvider(LocalAddonPictures provides pictures) {
@@ -51,14 +55,16 @@ class AddonFigureSizesTest {
     /** The width and the height, in pixels, of what is drawn in the sample
      *  picture's one colour. */
     private fun pictureDrawn(): Pair<Int, Int> {
-        val shot = compose.onRoot().captureToImage().toPixelMap()
-        val magenta = androidx.compose.ui.graphics.Color(0xFFFF00FF).toArgb()
+        val shot = compose.runOnIdle {
+            Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888).also { screen.draw(Canvas(it)) }
+        }
+        val magenta = 0xFFFF00FF.toInt()
         var left = Int.MAX_VALUE
         var top = Int.MAX_VALUE
         var right = -1
         var bottom = -1
         for (y in 0 until shot.height) for (x in 0 until shot.width) {
-            if (shot[x, y].toArgb() == magenta) {
+            if (shot.getPixel(x, y) == magenta) {
                 left = minOf(left, x); top = minOf(top, y)
                 right = maxOf(right, x); bottom = maxOf(bottom, y)
             }
