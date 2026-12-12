@@ -83,7 +83,7 @@ class SettingsAddonsTest {
         c("requests", "requests", "asked", Slot.Page),
     )
 
-    private fun show(reads: ListedReads?, takesReports: Boolean = true, changeServer: Boolean = true) {
+    private fun show(reads: ListedReads?, takesReports: Boolean = true, changeServer: Boolean = true, account: Boolean = true) {
         val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
         val api = java.lang.reflect.Proxy.newProxyInstance(
             ChinoApi::class.java.classLoader, arrayOf(ChinoApi::class.java),
@@ -108,9 +108,9 @@ class SettingsAddonsTest {
                     ShellScreen {
                         SettingsScreen(
                             viewModel = viewModel,
-                            onSwitchAccount = {},
-                            onProfile = {},
-                            onDeleteAccount = {},
+                            onSwitchAccount = if (account) ({}) else null,
+                            onProfile = if (account) ({}) else null,
+                            onDeleteAccount = if (account) ({}) else null,
                             onChangeServer = if (changeServer) ({}) else null,
                             serverHost = "media.test",
                             onZapNav = {},
@@ -149,6 +149,18 @@ class SettingsAddonsTest {
         while (compose.onAllNodes(isFocused() and hasText(label)).fetchSemanticsNodes().isEmpty()) {
             press(Key.DirectionDown)
             assertTrue("never came down to $label", ++downs < 20)
+        }
+    }
+
+    /** DOWN from the first control until the focus is in the section [title],
+     *  on whichever of its controls it comes to. */
+    private fun downIntoSection(title: String) {
+        firstControl().performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
+        var downs = 0
+        while (compose.onNode(isFocused()).fetchSemanticsNode().positionInRoot.y / 2f < place(title).first) {
+            press(Key.DirectionDown)
+            assertTrue("never came down into $title", ++downs < 20)
         }
     }
 
@@ -213,6 +225,43 @@ class SettingsAddonsTest {
         downTo("change server")
         val (_, bottom) = place("pages")
         assertTrue("the group's last line at $bottom dp", bottom <= clearBottom + 0.5f)
+    }
+
+    @Test
+    fun theAccountsButtonsLastBringTheGroupIntoViewWithThemselves() {
+        show(ListedReads(sample), takesReports = false, changeServer = false)
+        downIntoSection("account")
+        val (_, bottom) = place("pages")
+        assertTrue("the group's last line at $bottom dp", bottom <= clearBottom + 0.5f)
+    }
+
+    @Test
+    fun theSubtitlesSettingLastBringsTheGroupIntoViewWithItself() {
+        show(ListedReads(sample), takesReports = false, changeServer = false, account = false)
+        downIntoSection("subtitles")
+        val (_, bottom) = place("pages")
+        assertTrue("the group's last line at $bottom dp", bottom <= clearBottom + 0.5f)
+    }
+
+    /** Only the last section ends the page: a control before it brings its
+     *  own section's end into view, the page scrolled no further. */
+    @Test
+    fun aControlBeforeTheLastSectionScrollsNoFurtherThanItsOwnEnd() {
+        show(ListedReads(sample))
+        downTo("change server")
+        val (_, own) = place("Connected to media.test.")
+        assertEquals("change server's own line ends the view", clearBottom, own, 1f)
+    }
+
+    /** And where the group is taller than the room, whose end DOWN on the
+     *  last control alone goes to. */
+    @Test
+    fun aControlBeforeTheLastSectionScrollsNoFurtherWhereTheGroupIsTallerThanTheRoom() {
+        val many = (1..9).map { c("addon-$it", "Addon $it", "find", Slot.SearchGroup) }
+        show(ListedReads(many))
+        downTo("change server")
+        val (_, own) = place("Connected to media.test.")
+        assertEquals("change server's own line ends the view", clearBottom, own, 1f)
     }
 
     @Test
