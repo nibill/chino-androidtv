@@ -1,5 +1,6 @@
 package cloud.nalet.chino.tv.ui.addons
 
+import cloud.nalet.chino.tv.ui.theme.CardPlace
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -121,6 +122,8 @@ fun TitleSections(
                             back = back,
                             backKey = row.returnKey,
                             runOn = runOn,
+                            // The words of more like this before it.
+                            place = CardPlace.MoreLikeThis,
                         ),
                         end = end,
                     )
@@ -139,7 +142,7 @@ fun TitleSections(
 /** One section drawn, 40 dp under what stands above it, as "more like
  *  this" stands under the page's parts. */
 @Composable
-private fun Section(s: SectionNow, line: CardLine = CardLine(), end: Dp = 0.dp) = key(s.returnKey) {
+private fun Section(s: SectionNow, line: CardLine = CardLine(place = CardPlace.MoreLikeThis), end: Dp = 0.dp) = key(s.returnKey) {
     AddonShown(
         contribution = s.contribution,
         shown = s.shown,

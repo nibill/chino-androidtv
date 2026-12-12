@@ -1,5 +1,7 @@
 package cloud.nalet.chino.tv.ui.search
 
+import cloud.nalet.chino.tv.ui.theme.CardPlace
+import cloud.nalet.chino.tv.ui.theme.cardWords
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
@@ -691,8 +693,10 @@ private fun PersonChip(
     }
 }
 
+/** A library title's card in search; internal for the test that holds an
+ *  addon's group's cards as high as it, their words level with its (19.C20). */
 @Composable
-private fun SearchCard(item: Item, posterUrl: String, onClick: () -> Unit, saved: Boolean = false, focusRequester: FocusRequester? = null) {
+internal fun SearchCard(item: Item, posterUrl: String, onClick: () -> Unit, saved: Boolean = false, focusRequester: FocusRequester? = null) {
     val focus = rememberItemFocus()
     ChinoCard(
         onClick = onClick,
@@ -717,15 +721,17 @@ private fun SearchCard(item: Item, posterUrl: String, onClick: () -> Unit, saved
                 if (saved) WatchlistMark(Modifier.align(Alignment.TopStart).padding(6.dp))
                 if (item.watchedAt != null) WatchedMark(Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
+            // Search's words, which an addon's group beside the titles shares
+            // (CardWords).
+            val words = cardWords(CardPlace.Search)
             Column(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().padding(words.padding),
+                verticalArrangement = Arrangement.spacedBy(words.gap),
             ) {
                 Text(
                     text = item.title,
                     color = ChinoFocus.title(ChinoText, focus.focused),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = words.title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -736,10 +742,10 @@ private fun SearchCard(item: Item, posterUrl: String, onClick: () -> Unit, saved
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        item.year?.let { Text(it.toString(), color = meta, fontSize = 14.sp) }
+                        item.year?.let { Text(it.toString(), color = meta, style = words.line) }
                         ratingText?.let {
-                            if (item.year != null) Text("•", color = meta, fontSize = 14.sp)
-                            Text(it, color = ChinoAccent, fontSize = 14.sp)
+                            if (item.year != null) Text("•", color = meta, style = words.line)
+                            Text(it, color = ChinoAccent, style = words.line)
                         }
                     }
                 }

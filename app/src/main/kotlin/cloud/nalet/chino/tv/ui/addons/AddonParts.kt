@@ -1,5 +1,7 @@
 package cloud.nalet.chino.tv.ui.addons
 
+import cloud.nalet.chino.tv.ui.theme.CardPlace
+import cloud.nalet.chino.tv.ui.theme.cardWords
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -312,33 +314,35 @@ fun AddonCard(
     focus: ItemFocus = rememberItemFocus(),
     width: Dp = AddonCardWidth,
     places: CardPlaces = OWN_PLACES,
+    place: CardPlace = CardPlace.Row,
 ) {
     val open = card.open
     // Said as one: the card's own semantics - its focus, OK - keep, and what
     // it holds is said by the description alone.
     val said = modifier.width(width).semantics { contentDescription = cardSaid(card) }
     if (open != null && onOpen != null) {
-        ChinoCard(onClick = { onOpen(open) }, modifier = said, focus = focus) { AddonCardFace(card, origin, focus, places) }
+        ChinoCard(onClick = { onOpen(open) }, modifier = said, focus = focus) { AddonCardFace(card, origin, focus, places, place) }
     } else {
-        Column(modifier = said.focusStyle(focus, FocusKind.Card).focusable()) { AddonCardFace(card, origin, focus, places) }
+        Column(modifier = said.focusStyle(focus, FocusKind.Card).focusable()) { AddonCardFace(card, origin, focus, places, place) }
     }
 }
 
 /** What a card shows: its picture, its title, its line and its badge, or
  *  their places. */
 @Composable
-private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus, places: CardPlaces) {
+private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus, places: CardPlaces, place: CardPlace) {
     val face = cardFace(card, places)
+    // The words of the library's card of its place (19.C20).
+    val words = cardWords(place)
     Column(modifier = Modifier.background(ChinoSurface).clearAndSetSemantics { }) {
         AddonPicture(card.picture, card.title, origin, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().padding(words.padding),
+            verticalArrangement = Arrangement.spacedBy(words.gap),
         ) {
             Text(
                 text = card.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                style = words.title,
                 color = ChinoFocus.title(ChinoText, focus.focused),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -346,7 +350,7 @@ private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus, places:
             if (face.line.isNotEmpty()) {
                 Text(
                     text = face.line,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = words.line,
                     color = ChinoFocus.text(ChinoMuted, focus.focused),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -354,7 +358,7 @@ private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus, places:
             } else {
                 // The line's room kept, as a library card keeps it: the
                 // cards of a row stand the same height.
-                EmptyMetaLine(MaterialTheme.typography.bodySmall)
+                EmptyMetaLine(words.line)
             }
             when (face.badge) {
                 BadgePlace.Shown -> AddonBadge(card.badge!!, Modifier.padding(top = 6.dp))
@@ -381,7 +385,7 @@ private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus, places:
  * - it is scrolled to that card, which takes the focus.
  *
  * Every card keeps the [places] of its content: the line's own cards' where
- * they are left out.
+ * they are left out. Its words are the library card's of its [place].
  */
 @Composable
 fun AddonCardLine(
@@ -398,6 +402,7 @@ fun AddonCardLine(
     backKey: String = "",
     runOn: Dp = 0.dp,
     places: CardPlaces? = null,
+    place: CardPlace = CardPlace.Row,
 ) {
     val kept = places ?: cardPlaces(listOf(items))
     val line = rememberLazyListState()
@@ -441,6 +446,7 @@ fun AddonCardLine(
                     .then(if (lastRow) Modifier.focusProperties { down = FocusRequester.Cancel } else Modifier),
                 width = cardWidth,
                 places = kept,
+                place = place,
             )
         }
     }

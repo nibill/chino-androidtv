@@ -1,5 +1,7 @@
 package cloud.nalet.chino.tv.ui.library
 
+import cloud.nalet.chino.tv.ui.theme.CardPlace
+import cloud.nalet.chino.tv.ui.theme.cardWords
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
@@ -1484,15 +1486,18 @@ internal fun PosterCard(
                 if (saved) WatchlistMark(Modifier.align(Alignment.TopStart).padding(6.dp))
                 if (item.watchedAt != null) WatchedMark(Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
+            // A row's words, which an addon's card on a page shares
+            // (CardWords); the hint under them is the library card's own.
+            val words = cardWords(CardPlace.Row)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(words.padding),
+                verticalArrangement = Arrangement.spacedBy(words.gap),
             ) {
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = words.title,
                     color = ChinoFocus.title(MaterialTheme.colorScheme.onSurface, focused),
                     maxLines = 1,
                 )
@@ -1502,11 +1507,11 @@ internal fun PosterCard(
                 androidx.compose.foundation.layout.Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (item.year == null && item.rating == null) EmptyMetaLine(MaterialTheme.typography.bodySmall)
+                    if (item.year == null && item.rating == null) EmptyMetaLine(words.line)
                     item.year?.let { y ->
                         Text(
                             text = y.toString(),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = words.line,
                             color = meta,
                         )
                     }
@@ -1514,13 +1519,13 @@ internal fun PosterCard(
                         if (item.year != null) {
                             Text(
                                 text = "•",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = words.line,
                                 color = meta,
                             )
                         }
                         Text(
                             text = String.format("%.1f", r),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = words.line,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }

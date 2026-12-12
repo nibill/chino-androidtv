@@ -1,5 +1,6 @@
 package cloud.nalet.chino.tv.ui.addons
 
+import cloud.nalet.chino.tv.ui.theme.CardPlace
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
@@ -124,6 +125,7 @@ fun CardsTemplate(
             backKey = line.backKey,
             runOn = line.runOn,
             places = line.places,
+            place = line.place,
         )
     }
 }
@@ -142,6 +144,8 @@ data class CardLine(
      *  row or a section of a page for one thing (19.C20); the line's own
      *  where null. */
     val places: CardPlaces? = null,
+    /** Where the cards stand: their words are the library card's there. */
+    val place: CardPlace = CardPlace.Row,
 )
 
 /** `facts`: a label and a value under it, fact beside fact as figure 19.6
@@ -208,6 +212,7 @@ fun TitledRow(row: CardRow, origin: String?, onOpen: OnOpen?, first: FocusReques
             backKey = line.backKey,
             runOn = line.runOn,
             places = line.places,
+            place = line.place,
         )
     }
 }

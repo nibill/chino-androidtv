@@ -1,5 +1,7 @@
 package cloud.nalet.chino.tv.ui.detail
 
+import cloud.nalet.chino.tv.ui.theme.CardPlace
+import cloud.nalet.chino.tv.ui.theme.cardWords
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.scrim
@@ -1445,10 +1447,11 @@ private fun MoreLikeThisSection(
 
 /** A card of "More like this", with a card's status marks (docs/chino,
  *  title actions): the Watchlist's bookmark top-left where [saved], the
- *  watched check top-right. */
+ *  watched check top-right. Internal for the test that holds an addon's
+ *  section's cards as high as it, their words level with its (19.C20). */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun SimilarCard(
+internal fun SimilarCard(
     item: Item,
     posterUrl: String,
     saved: Boolean,
@@ -1481,12 +1484,14 @@ private fun SimilarCard(
                 if (saved) WatchlistMark(Modifier.align(Alignment.TopStart).padding(6.dp))
                 if (item.watchedAt != null) WatchedMark(Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
-            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // More like this's words, which an addon's section after it
+            // shares (CardWords).
+            val words = cardWords(CardPlace.MoreLikeThis)
+            Column(modifier = Modifier.padding(words.padding), verticalArrangement = Arrangement.spacedBy(words.gap)) {
                 Text(
                     text = item.title,
                     color = ChinoFocus.title(ChinoText, focus.focused),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = words.title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1497,10 +1502,10 @@ private fun SimilarCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        item.year?.let { Text(it.toString(), color = meta, fontSize = 12.sp) }
+                        item.year?.let { Text(it.toString(), color = meta, style = words.line) }
                         ratingText?.let {
-                            if (item.year != null) Text("•", color = meta, fontSize = 12.sp)
-                            Text(it, color = ChinoAccent, fontSize = 12.sp)
+                            if (item.year != null) Text("•", color = meta, style = words.line)
+                            Text(it, color = ChinoAccent, style = words.line)
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 package cloud.nalet.chino.tv.ui.addons
 
+import cloud.nalet.chino.tv.ui.theme.CardPlace
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
@@ -152,6 +153,8 @@ fun AddonSearchGroup(
                 back = back,
                 backKey = group.returnKey,
                 runOn = runOn,
+                // The words of search's titles beside it.
+                place = CardPlace.Search,
             ),
             // As the library's own groups are headed: cast & crew.
             headingStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
