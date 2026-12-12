@@ -42,7 +42,8 @@ import kotlin.random.Random
  * the activity stops, as a title's player does, and is still paused when
  * the person comes back; a Zap, or a channel, that comes while the app is in
  * the background does not start; and back in front, the channel the person
- * turns to plays, as it always has. Zap is the app's own screen with its own
+ * turns to plays, as it always has. Zap keeps the screen on only while it
+ * plays, so a paused Zap lets the TV's screen saver start (issue 35). Zap is the app's own screen with its own
  * ExoPlayer, the activity the test's, driven through its stop and its start
  * again; the server holds every request, so nothing a channel asks for is
  * answered while the test runs and no channel ends or fails by itself.
@@ -112,12 +113,18 @@ class ZapInTheBackgroundTest {
         compose.waitForIdle()
     }
 
-    /** The player Zap plays its channels in. */
-    private fun zapPlayer(): Player {
-        fun find(view: View): Player? = (view as? PlayerView)?.player
+    /** The view Zap shows its channels in. */
+    private fun zapView(): PlayerView {
+        fun find(view: View): PlayerView? = view as? PlayerView
             ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(group.getChildAt(it)) } }
         return compose.runOnIdle { checkNotNull(find(compose.activity.window.decorView)) { "no channel up" } }
     }
+
+    /** The player Zap plays its channels in. */
+    private fun zapPlayer(): Player = compose.runOnIdle { checkNotNull(zapView().player) { "no channel up" } }
+
+    /** Whether Zap keeps the screen on: the TV's screen saver stays away. */
+    private fun keepsTheScreenOn(): Boolean = compose.runOnIdle { zapView().keepScreenOn }
 
     /** The channel the player is on: the title its master is of. */
     private fun Player.channel(): String =
@@ -217,5 +224,30 @@ class ZapInTheBackgroundTest {
         compose.waitUntil(5_000) { events.any { it.kind.startsWith("zap_dwell") || it.kind.startsWith("zap_skip") } }
         val dwell = events.single { it.kind.startsWith("zap_dwell") || it.kind.startsWith("zap_skip") }
         assertEquals("zap_skip" to "3000", dwell.kind to dwell.payload["dwell_ms"])
+    }
+
+    @Test
+    fun `issue 35 Zap keeps the screen on while it plays, and not while it waits paused`() {
+        zap()
+        assertTrue("plays: the screen is kept on", keepsTheScreenOn())
+
+        home()
+        assertFalse("paused in the background", keepsTheScreenOn())
+
+        openedAgain()
+        assertFalse("still paused: the screen saver may start", keepsTheScreenOn())
+
+        // The person turns the channel: it plays, and the screen is kept on.
+        press(Key.DirectionDown)
+        assertTrue("plays again", keepsTheScreenOn())
+    }
+
+    @Test
+    fun `issue 35 a Zap opened while the app is in the background keeps the screen on only once it plays`() {
+        home()
+        zap()
+        assertFalse("paused as it comes", keepsTheScreenOn())
+        openedAgain()
+        assertFalse("still paused", keepsTheScreenOn())
     }
 }

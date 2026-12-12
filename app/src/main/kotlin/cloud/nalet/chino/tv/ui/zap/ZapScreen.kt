@@ -131,11 +131,19 @@ fun ZapScreen(
     // own backdrop while it spins up.
     var firstFrameRendered by remember { mutableStateOf(false) }
     val consecutiveErrors = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Whether the player is to play: the screen is kept on only then, so a
+    // Zap paused - the app gone to the background and back (issue 28) - lets
+    // the TV's screen saver start (issue 35).
+    var playing by remember { mutableStateOf(player.playWhenReady) }
     DisposableEffect(Unit) {
         val listener = object : Player.Listener {
             // A card is watched only while its player is to play, loading
-            // included; not paused, nor in the background (issue 34).
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = viewModel.onPlaying(playWhenReady)
+            // included; not paused, nor in the background (issue 34); the
+            // screen is kept on only then (issue 35).
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                viewModel.onPlaying(playWhenReady)
+                playing = playWhenReady
+            }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) consecutiveErrors.intValue = 0
                 if (playbackState == Player.STATE_ENDED) viewModel.onComplete()
@@ -285,10 +293,10 @@ fun ZapScreen(
                         PlayerView(ctx).apply {
                             useController = false
                             setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                            keepScreenOn = true
                             this.player = player
                         }
                     },
+                    update = { view -> view.keepScreenOn = playing },
                 )
                 // Cold-start backdrop: full-screen artwork layered OVER the
                 // PlayerView (so the not-yet-rendered black surface is hidden)
