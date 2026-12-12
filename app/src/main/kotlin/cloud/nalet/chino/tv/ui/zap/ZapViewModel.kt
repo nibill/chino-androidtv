@@ -71,6 +71,8 @@ class ZapViewModel(
     // watchlist surface. Nullable so context-less construction (tests) can
     // omit it; the save control is hidden when absent.
     private val userFlags: UserFlagsRepository? = null,
+    // The clock dwell is measured by: the wall clock, a test's own.
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val prefs = ZapPreferences()
     private val feed = ZapFeed(
@@ -92,8 +94,9 @@ class ZapViewModel(
     private val history = ArrayList<ZapEntry>()
     private var cursor = -1
     private var token: String = ""
-    // Wall-clock ms when the current card became active (dwell measurement).
-    private var cardActiveSince = 0L
+    // How long the current card's player has played with the app in front
+    // (dwell measurement).
+    private val dwell = Dwell(now)
     // Seek ratio pre-rolled per queued id so the window the prefetcher warms
     // matches the scene pushAndShow will land on. Consumed (and removed) when
     // the card is actually shown; defaults to a fresh roll if absent.
@@ -236,7 +239,7 @@ class ZapViewModel(
 
     private fun emitActive() {
         val entry = currentEntry() ?: return
-        cardActiveSince = System.currentTimeMillis()
+        dwell.start()
         _state.value = ZapUiState.Active(
             item = entry.item,
             masterUrl = buildMasterUrl(entry.item.id),
@@ -265,11 +268,15 @@ class ZapViewModel(
         }
     }
 
+    /** The card's player plays, or stops playing: paused, loading, or the app
+     *  gone to the background, which pauses it (issue 28). Only the time it
+     *  plays is time the card was watched (issue 34). */
+    fun onPlaying(playing: Boolean) = dwell.playing(playing)
+
     /** Classify how long the outgoing card was watched and learn from it. */
     private fun reportDwell() {
         val entry = currentEntry() ?: return
-        if (cardActiveSince == 0L) return
-        val dwellMs = System.currentTimeMillis() - cardActiveSince
+        val dwellMs = dwell.take() ?: return
         if (dwellMs < ZapPreferences.DWELL_NOISE_FLOOR_MS) return
         val (kind, strength) = when {
             dwellMs < ZapPreferences.FAST_SKIP_MS -> "zap_skip_fast" to ZapPreferences.SKIP_FAST
@@ -372,5 +379,45 @@ class ZapViewModel(
                 )
             }
         }
+    }
+}
+
+/**
+ * How long a card was watched: the time its player played, from when the
+ * card became the one up ([start]) until it is [take]n - not the time it
+ * waited paused, loading, or with the app in the background ([playing]).
+ */
+internal class Dwell(private val now: () -> Long) {
+    private var up = false
+    private var played = 0L
+    // When the player started playing; null while it doesn't.
+    private var since: Long? = null
+
+    /** A card is up: nothing watched of it yet. Whether the player plays is
+     *  heard anew for it, as it starts the card. */
+    fun start() {
+        up = true
+        played = 0L
+        since = null
+    }
+
+    /** The player plays, or stops playing. */
+    fun playing(on: Boolean) {
+        val at = now()
+        if (on) {
+            if (since == null) since = at
+        } else {
+            since?.let { played += at - it }
+            since = null
+        }
+    }
+
+    /** How long the card up played, in ms; null where no card is up. The
+     *  card is done with: nothing more counts for it. */
+    fun take(): Long? {
+        if (!up) return null
+        playing(false)
+        up = false
+        return played
     }
 }

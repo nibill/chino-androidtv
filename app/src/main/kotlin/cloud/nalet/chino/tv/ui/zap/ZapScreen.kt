@@ -133,6 +133,8 @@ fun ZapScreen(
     val consecutiveErrors = remember { androidx.compose.runtime.mutableIntStateOf(0) }
     DisposableEffect(Unit) {
         val listener = object : Player.Listener {
+            // A card is watched only while its player plays (issue 34).
+            override fun onIsPlayingChanged(isPlaying: Boolean) = viewModel.onPlaying(isPlaying)
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) consecutiveErrors.intValue = 0
                 if (playbackState == Player.STATE_ENDED) viewModel.onComplete()
