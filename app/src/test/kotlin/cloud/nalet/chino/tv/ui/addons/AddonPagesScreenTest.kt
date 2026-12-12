@@ -547,6 +547,51 @@ class AddonPagesScreenTest {
     }
 
     @Test
+    fun tryAgainForTheListLeavesTheFocusWhereThePersonMovedIt() {
+        val reads = ListedReads(emptyList(), ListKnown.Waiting) { c, _ -> answers(c) }
+        show(reads, page(discover))
+        assertFocusOn("while the list is asked for", "Home")
+        // The person moves on while it loads.
+        press(Key.DirectionDown)
+        assertFocusOn("DOWN on the rail", "Movies")
+        setList(reads, emptyList(), ListKnown.Unreachable)
+        compose.onNodeWithText(COULDNT_LOAD_PAGE).assertExists()
+        assertFocusOn("the list couldn't be read", "Movies")
+        compose.onNode(hasText(TRY_AGAIN) and isFocused()).assertDoesNotExist()
+    }
+
+    @Test
+    fun tryAgainForThePageLeavesTheFocusWhereThePersonMovedIt() {
+        val reads = ListedReads(all) { c, _ -> if (c.key == "discover") null else answers(c) }
+        show(reads, page(discover))
+        assertEquals(listOf("discover "), reads.asked.toList())
+        assertFocusOn("while the page loads", MORE)
+        // The person moves on while it loads, and the read fails.
+        press(Key.DirectionUp)
+        val moved = focused()
+        assertFalse("UP on the rail: the focus is still on more", moved.contains(MORE))
+        compose.runOnIdle { reads.answer("discover ", ContentRead.Failed(503)) }
+        compose.waitForIdle()
+        compose.onNodeWithText(COULDNT_LOAD_PAGE).assertExists()
+        assertEquals("the page couldn't load: the focus stays where the person moved it", moved, focused())
+        compose.onNode(hasText(TRY_AGAIN) and isFocused()).assertDoesNotExist()
+    }
+
+    @Test
+    fun tryAgainForThePageTakesTheFocusWhereNobodyMovedIt() {
+        val reads = ListedReads(all) { c, _ -> if (c.key == "discover") null else answers(c) }
+        show(reads, page(discover))
+        assertFocusOn("while the page loads", MORE)
+        advance(500)
+        compose.onNodeWithContentDescription(LOADING_NAME).assertExists()
+        assertFocusOn("with its blocks", MORE)
+        compose.runOnIdle { reads.answer("discover ", ContentRead.Failed(503)) }
+        compose.waitForIdle()
+        compose.onNodeWithText(COULDNT_LOAD_PAGE).assertExists()
+        compose.onNode(hasText(TRY_AGAIN) and isFocused()).assertExists()
+    }
+
+    @Test
     fun aPageTheListNoLongerNamesGoesBackOnceAndTheListIsAskedAgain() {
         val reads = ListedReads(all) { c, _ -> answers(c) }
         show(reads, "more")

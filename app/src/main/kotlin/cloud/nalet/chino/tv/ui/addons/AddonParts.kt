@@ -99,6 +99,7 @@ import cloud.nalet.chino.tv.ui.theme.ChinoSurface
 import cloud.nalet.chino.tv.ui.theme.ChinoSurfaceHi
 import cloud.nalet.chino.tv.ui.theme.ChinoText
 import cloud.nalet.chino.tv.ui.theme.FocusKind
+import cloud.nalet.chino.tv.ui.theme.HeldFocus
 import cloud.nalet.chino.tv.ui.theme.ItemFocus
 import cloud.nalet.chino.tv.ui.theme.ReturnFocus
 import cloud.nalet.chino.tv.ui.theme.focusStyle
@@ -529,7 +530,8 @@ fun AddonEmpty(sentence: String, modifier: Modifier = Modifier) {
  * A page that couldn't load: "couldn't load this page", why - the app's own
  * sentence where nothing answered ([status] null), else that the addon
  * didn't - and "try again", which asks the server again and has the focus
- * where [focusFirst].
+ * where [focusFirst]: on a screen whose focus [held] keeps, only where the
+ * person hasn't moved it.
  */
 @Composable
 fun AddonFailed(
@@ -538,22 +540,27 @@ fun AddonFailed(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     focusFirst: Boolean = true,
+    held: HeldFocus? = null,
 ) {
-    AddonFailedSaying(failedReason(status, addonTitle, noAnswer = stringResource(R.string.load_error_body)), onRetry, modifier, focusFirst)
+    AddonFailedSaying(failedReason(status, addonTitle, noAnswer = stringResource(R.string.load_error_body)), onRetry, modifier, focusFirst, held)
 }
 
 /** A page that couldn't load, saying [reason]: "couldn't load this page",
- *  why, and "try again" ([onRetry]), which has the focus where [focusFirst]. */
+ *  why, and "try again" ([onRetry]), which has the focus where [focusFirst] -
+ *  on a screen whose focus [held] keeps, where the person hasn't moved it
+ *  since the screen opened; else it stays where they moved it, and "try
+ *  again" is reached as any other button. */
 @Composable
 fun AddonFailedSaying(
     reason: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     focusFirst: Boolean = true,
+    held: HeldFocus? = null,
 ) {
     val retry = remember { FocusRequester() }
     if (focusFirst) {
-        LaunchedEffect(Unit) { runCatching { retry.requestFocus() } }
+        LaunchedEffect(Unit) { if (held != null) held.give(retry) else runCatching { retry.requestFocus() } }
     }
     StateBlock(error = true, title = COULDNT_LOAD_PAGE, modifier = modifier) {
         Text(

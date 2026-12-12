@@ -39,6 +39,7 @@ import cloud.nalet.chino.tv.data.addons.reachableOpens
 import cloud.nalet.chino.tv.data.addons.readContent
 import cloud.nalet.chino.tv.data.addons.sendAction
 import cloud.nalet.chino.tv.data.serverOrigin
+import cloud.nalet.chino.tv.ui.theme.HeldFocus
 import cloud.nalet.chino.tv.ui.theme.ReturnFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -257,7 +258,8 @@ fun AddonContent(
  * runOn on to the screen's edge too. With [back], a page's card or row that
  * opened something has the focus again once the page comes back. A page for
  * one thing's buttons rest while [busy] says their action is sent, and take
- * their requesters from [actionFocus].
+ * their requesters from [actionFocus]. On a screen whose focus [held] keeps,
+ * "try again" takes it only where the person hasn't moved it.
  */
 @Composable
 fun AddonShown(
@@ -277,6 +279,7 @@ fun AddonShown(
     line: CardLine = CardLine(),
     headingStyle: TextStyle = MaterialTheme.typography.titleLarge,
     back: ReturnFocus? = null,
+    held: HeldFocus? = null,
 ) {
     val origin = LocalAddonReads.current?.origin
     val onOpen: OnOpen? = opens?.onOpen ?: onOpen
@@ -291,7 +294,7 @@ fun AddonShown(
                 },
             )
             is Shown.Empty -> AddonEmpty(s.sentence)
-            is Shown.Failed -> AddonFailed(s.status, contribution.addonTitle, onRetry = onRetry)
+            is Shown.Failed -> AddonFailed(s.status, contribution.addonTitle, onRetry = onRetry, held = held)
             is Shown.Drawn -> when (val content = opens?.let { o -> reachableOpens(s.content, o.leads) } ?: s.content) {
                 is ContributionContent.Cards -> CardsTemplate(
                     addonTitle = contribution.addonTitle,

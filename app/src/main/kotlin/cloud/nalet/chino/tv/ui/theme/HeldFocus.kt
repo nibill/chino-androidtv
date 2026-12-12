@@ -1,0 +1,92 @@
+package cloud.nalet.chino.tv.ui.theme
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+
+/**
+ * Where a screen keeps the focus while what is to have it isn't drawn yet -
+ * an addon's page while its list or its content loads: on an item the
+ * screen holds it on, so that something has the focus at every moment and
+ * the ring shows where an arrow starts from. Once the screen draws what is
+ * to have it, it gives it on - only where the person hasn't moved it since.
+ *
+ * The person moves the focus with the remote's arrows: an arrow after which
+ * the item the screen put the focus on has it no more is a move, and from
+ * then on the screen gives the focus nowhere - it stays where the person
+ * put it - until nothing on the screen has it. Put [Modifier.holdsFocus] on
+ * the screen's outermost part.
+ */
+@Stable
+class HeldFocus {
+    // The item the screen put the focus on last; null for none yet.
+    private var at: FocusRequester? = null
+    private var moved = false
+    internal var screenHas = false
+
+    /** Whether the screen may give the focus on: nothing on it has the focus,
+     *  or the focus is still where the screen put it and the person hasn't
+     *  moved it since. */
+    fun mayGive(): Boolean = !screenHas || (!moved && at?.hasFocus() == true)
+
+    /** Gives the focus to [target] - over the next [frames] frames until it
+     *  is laid out - where the screen may ([mayGive]); true once it has it. */
+    suspend fun give(target: FocusRequester, frames: Int = 4): Boolean {
+        if (!mayGive()) return false
+        return put(target, frames)
+    }
+
+    /** Puts the focus on [target] whatever the person did: what the screen
+     *  itself was asked for - the focus coming back from a menu to the row
+     *  that opened it. True once it has it. */
+    suspend fun put(target: FocusRequester, frames: Int = 4): Boolean {
+        if (!requestSoon(target, frames)) return false
+        at = target
+        moved = false
+        return true
+    }
+
+    /** An arrow was pressed: where the focus left the item the screen put
+     *  it on, the person moved it. */
+    internal fun afterArrow() {
+        val held = at ?: return
+        if (!held.hasFocus()) moved = true
+    }
+}
+
+/** A screen's [HeldFocus]. */
+@Composable
+fun rememberHeldFocus(): HeldFocus = remember { HeldFocus() }
+
+/** The screen whose focus [held] keeps: whether anything on it has the
+ *  focus, and the remote's arrows pressed on it - each looked at once the
+ *  focus has moved with it. */
+fun Modifier.holdsFocus(held: HeldFocus): Modifier = this
+    .onFocusChanged { held.screenHas = it.hasFocus }
+    .onPreviewKeyEvent { e ->
+        if (e.type == KeyEventType.KeyDown && e.key in ARROWS) {
+            // The focus moves after the key is handed down, on this pass.
+            mainThread.post { held.afterArrow() }
+        }
+        false
+    }
+
+private val mainThread = Handler(Looper.getMainLooper())
+
+private val ARROWS = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
+
+/** Whether the item of this requester has the focus now: it takes the focus
+ *  captured only where it has it, and is let go at once. */
+private fun FocusRequester.hasFocus(): Boolean = runCatching {
+    captureFocus().also { if (it) freeFocus() }
+}.getOrDefault(false)
