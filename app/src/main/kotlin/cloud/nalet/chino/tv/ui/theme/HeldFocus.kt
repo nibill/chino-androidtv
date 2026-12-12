@@ -22,10 +22,13 @@ import androidx.compose.ui.input.key.type
  * to have it, it gives it on - only where the person hasn't moved it since.
  *
  * The person moves the focus with the remote's arrows: an arrow after which
- * the item the screen put the focus on has it no more is a move, and from
- * then on the screen gives the focus nowhere - it stays where the person
- * put it - until nothing on the screen has it. Put [Modifier.holdsFocus] on
- * the screen's outermost part.
+ * the item the screen put the focus on has it no more - or before the screen
+ * put it anywhere - is a move, and from then on the screen gives the focus
+ * nowhere - it stays where the person put it - until nothing on the screen
+ * has it, or the screen puts it somewhere itself. A focus that went
+ * elsewhere without an arrow - the item that had it gone from the screen -
+ * is no move of the person's. Put [Modifier.holdsFocus] on the screen's
+ * outermost part.
  */
 @Stable
 class HeldFocus {
@@ -35,9 +38,8 @@ class HeldFocus {
     internal var screenHas = false
 
     /** Whether the screen may give the focus on: nothing on it has the focus,
-     *  or the focus is still where the screen put it and the person hasn't
-     *  moved it since. */
-    fun mayGive(): Boolean = !screenHas || (!moved && at?.hasFocus() == true)
+     *  or the person hasn't moved it since the screen put it. */
+    fun mayGive(): Boolean = !screenHas || !moved
 
     /** Gives the focus to [target] - over the next [frames] frames until it
      *  is laid out - where the screen may ([mayGive]); true once it has it. */
@@ -57,10 +59,10 @@ class HeldFocus {
     }
 
     /** An arrow was pressed: where the focus left the item the screen put
-     *  it on, the person moved it. */
+     *  it on, or the screen put it nowhere yet, the person moved it. */
     internal fun afterArrow() {
-        val held = at ?: return
-        if (!held.hasFocus()) moved = true
+        if (moved || at?.hasFocus() == true) return
+        moved = true
     }
 }
 
