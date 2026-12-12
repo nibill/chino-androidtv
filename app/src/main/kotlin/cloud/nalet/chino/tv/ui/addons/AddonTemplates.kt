@@ -42,7 +42,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cloud.nalet.chino.tv.data.addons.Card
+import cloud.nalet.chino.tv.data.addons.CardPlaces
 import cloud.nalet.chino.tv.data.addons.CardRow
+import cloud.nalet.chino.tv.data.addons.cardPlaces
 import cloud.nalet.chino.tv.data.addons.ContentAction
 import cloud.nalet.chino.tv.data.addons.Detail
 import cloud.nalet.chino.tv.data.addons.Fact
@@ -121,6 +123,7 @@ fun CardsTemplate(
             back = line.back,
             backKey = line.backKey,
             runOn = line.runOn,
+            places = line.places,
         )
     }
 }
@@ -135,6 +138,10 @@ data class CardLine(
     val back: ReturnFocus? = null,
     val backKey: String = "",
     val runOn: Dp = 0.dp,
+    /** What every card keeps a place for: the whole page's, for a page's
+     *  row or a section of a page for one thing (19.C20); the line's own
+     *  where null. */
+    val places: CardPlaces? = null,
 )
 
 /** `facts`: a label and a value under it, fact beside fact as figure 19.6
@@ -200,6 +207,7 @@ fun TitledRow(row: CardRow, origin: String?, onOpen: OnOpen?, first: FocusReques
             back = line.back,
             backKey = line.backKey,
             runOn = line.runOn,
+            places = line.places,
         )
     }
 }
@@ -230,6 +238,9 @@ fun RowsTemplate(
     back: ReturnFocus? = null,
     runOn: Dp = 0.dp,
 ) {
+    // The page is one content: a badge in one row keeps its place in every
+    // row's cards.
+    val places = cardPlaces(rows.map { it.items })
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         rows.forEachIndexed { i, row ->
             TitledRow(
@@ -238,7 +249,7 @@ fun RowsTemplate(
                 onOpen,
                 first = if (i == 0) first else null,
                 end = end,
-                line = CardLine(lastRow = i == rows.lastIndex, back = back, backKey = rowBackKey(i), runOn = runOn),
+                line = CardLine(lastRow = i == rows.lastIndex, back = back, backKey = rowBackKey(i), runOn = runOn, places = places),
             )
         }
     }
@@ -531,6 +542,8 @@ fun DetailTemplate(
             }
         }
         if (detail.sections.isNotEmpty()) {
+            // The sections are one content, as a page's rows are.
+            val places = cardPlaces(detail.sections.map { it.items })
             Column(modifier = Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 detail.sections.forEachIndexed { i, row ->
                     TitledRow(
@@ -540,7 +553,7 @@ fun DetailTemplate(
                         // The focus starts on the first card where there is no action.
                         first = if (i == 0 && detail.actions.isEmpty()) first else null,
                         end = end,
-                        line = CardLine(lastRow = i == detail.sections.lastIndex, back = back, backKey = sectionBackKey(i), runOn = runOn),
+                        line = CardLine(lastRow = i == detail.sections.lastIndex, back = back, backKey = sectionBackKey(i), runOn = runOn, places = places),
                     )
                 }
             }

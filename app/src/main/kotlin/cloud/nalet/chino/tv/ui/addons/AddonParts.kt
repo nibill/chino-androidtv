@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -65,6 +66,11 @@ import cloud.nalet.chino.tv.R
 import cloud.nalet.chino.tv.data.addons.Badge
 import cloud.nalet.chino.tv.data.addons.COULDNT_LOAD_PAGE
 import cloud.nalet.chino.tv.data.addons.Card
+import cloud.nalet.chino.tv.data.addons.cardPlaces
+import cloud.nalet.chino.tv.data.addons.cardFace
+import cloud.nalet.chino.tv.data.addons.OWN_PLACES
+import cloud.nalet.chino.tv.data.addons.CardPlaces
+import cloud.nalet.chino.tv.data.addons.BadgePlace
 import cloud.nalet.chino.tv.data.addons.ContentOpen
 import cloud.nalet.chino.tv.data.addons.HEADING_DOT
 import cloud.nalet.chino.tv.data.addons.NOTHING_HERE_YET
@@ -292,6 +298,10 @@ fun cardSaid(card: Card): String = listOf(card.title, card.line, card.badge?.tex
  * card by card; OK opens what it leads to, where it leads anywhere. A card
  * that leads nowhere takes the focus and offers nothing to press: OK does
  * nothing, and a screen reader is offered nothing to activate.
+ *
+ * The cards of one content are one size (19.C20): a card keeps its line's
+ * place where it has none, and a badge's where [places] says another card of
+ * its content has one.
  */
 @Composable
 fun AddonCard(
@@ -301,21 +311,24 @@ fun AddonCard(
     modifier: Modifier = Modifier,
     focus: ItemFocus = rememberItemFocus(),
     width: Dp = AddonCardWidth,
+    places: CardPlaces = OWN_PLACES,
 ) {
     val open = card.open
     // Said as one: the card's own semantics - its focus, OK - keep, and what
     // it holds is said by the description alone.
     val said = modifier.width(width).semantics { contentDescription = cardSaid(card) }
     if (open != null && onOpen != null) {
-        ChinoCard(onClick = { onOpen(open) }, modifier = said, focus = focus) { AddonCardFace(card, origin, focus) }
+        ChinoCard(onClick = { onOpen(open) }, modifier = said, focus = focus) { AddonCardFace(card, origin, focus, places) }
     } else {
-        Column(modifier = said.focusStyle(focus, FocusKind.Card).focusable()) { AddonCardFace(card, origin, focus) }
+        Column(modifier = said.focusStyle(focus, FocusKind.Card).focusable()) { AddonCardFace(card, origin, focus, places) }
     }
 }
 
-/** What a card shows: its picture, its title, its line and its badge. */
+/** What a card shows: its picture, its title, its line and its badge, or
+ *  their places. */
 @Composable
-private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus) {
+private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus, places: CardPlaces) {
+    val face = cardFace(card, places)
     Column(modifier = Modifier.background(ChinoSurface).clearAndSetSemantics { }) {
         AddonPicture(card.picture, card.title, origin, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
         Column(
@@ -330,9 +343,9 @@ private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (card.line.isNotEmpty()) {
+            if (face.line.isNotEmpty()) {
                 Text(
-                    text = card.line,
+                    text = face.line,
                     style = MaterialTheme.typography.bodySmall,
                     color = ChinoFocus.text(ChinoMuted, focus.focused),
                     maxLines = 1,
@@ -343,7 +356,12 @@ private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus) {
                 // cards of a row stand the same height.
                 EmptyMetaLine(MaterialTheme.typography.bodySmall)
             }
-            card.badge?.let { AddonBadge(it, Modifier.padding(top = 6.dp)) }
+            when (face.badge) {
+                BadgePlace.Shown -> AddonBadge(card.badge!!, Modifier.padding(top = 6.dp))
+                // A badge's place, as high as one, and nothing in it.
+                BadgePlace.Kept -> AddonBadge(Badge("", Tone.Neutral), Modifier.padding(top = 6.dp).alpha(0f))
+                BadgePlace.None -> Unit
+            }
         }
     }
 }
@@ -361,6 +379,9 @@ private fun AddonCardFace(card: Card, origin: String?, focus: ItemFocus) {
  * one the focus comes back to, by its place in the line under [backKey]:
  * once the line shows again - it is drawn only once its content is answered
  * - it is scrolled to that card, which takes the focus.
+ *
+ * Every card keeps the [places] of its content: the line's own cards' where
+ * they are left out.
  */
 @Composable
 fun AddonCardLine(
@@ -376,7 +397,9 @@ fun AddonCardLine(
     back: ReturnFocus? = null,
     backKey: String = "",
     runOn: Dp = 0.dp,
+    places: CardPlaces? = null,
 ) {
+    val kept = places ?: cardPlaces(listOf(items))
     val line = rememberLazyListState()
     // The card the focus comes back to, where it is one of this line's.
     val returningTo = back?.openedBy
@@ -417,6 +440,7 @@ fun AddonCardLine(
                     )
                     .then(if (lastRow) Modifier.focusProperties { down = FocusRequester.Cancel } else Modifier),
                 width = cardWidth,
+                places = kept,
             )
         }
     }
