@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.settings
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
@@ -184,25 +187,22 @@ fun SettingsScreen(
     // Integrated into the same shell as the rest of the app — rail (Settings
     // active) + top bar — instead of a standalone full-screen page.
     ChinoPage {
-        Row(modifier = Modifier.fillMaxSize()) {
-            cloud.nalet.chino.tv.ui.library.TvSideRail(
-                activeType = null,
-                settingsActive = true,
+        TvFrame(
+            current = RailItem.Settings,
+            nav = FrameNav(
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = {},
-                activeFocus = railFocus,
-            )
-            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                cloud.nalet.chino.tv.ui.library.TvTopBar(
-                    onSearch = onSearch,
-                    noticesBell = noticesBell,
-                    activeAccount = activeAccount,
-                    onAccountClick = onAccountClick,
-                )
+                onSearch = onSearch,
+                onAccountClick = onAccountClick,
+                noticesBell = noticesBell,
+            ),
+            activeAccount = activeAccount,
+            railFocus = railFocus,
+        ) {
                 // The page scrolls out to the screen's right and bottom edges,
                 // as Home and a title's page do: what scrolls by shows out to
                 // them; what rests keeps the shell's gutter, and a focused
@@ -403,7 +403,6 @@ fun SettingsScreen(
                 }
                 }
             }
-        }
         when (languageMenu) {
             LanguageMenuFor.Audio -> LanguageMenu(
                 header = "audio language",

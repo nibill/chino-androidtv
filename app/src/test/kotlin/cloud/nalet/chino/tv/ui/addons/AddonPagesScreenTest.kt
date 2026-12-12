@@ -1,5 +1,6 @@
 package cloud.nalet.chino.tv.ui.addons
 
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue

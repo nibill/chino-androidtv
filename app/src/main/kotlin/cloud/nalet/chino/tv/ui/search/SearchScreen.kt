@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.search
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.CardPlace
 import cloud.nalet.chino.tv.ui.theme.cardWords
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
@@ -242,37 +245,36 @@ internal fun SearchContent(
         // Where the person moves the focus while the screen comes back, the
         // return is forgotten: the grid's scroll to the group and the card
         // leave it there.
-        Row(modifier = Modifier.fillMaxSize().holdsFocus(held)) {
-            cloud.nalet.chino.tv.ui.library.TvSideRail(
-                activeType = "search", // non-matching → no rail item highlighted
+        TvFrame(
+            current = RailItem.Search,
+            nav = FrameNav(
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = onSettings,
-            )
-            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                cloud.nalet.chino.tv.ui.library.TvTopBar(
-                    noticesBell = noticesBell,
-                    activeAccount = activeAccount,
-                    onAccountClick = onAccountClick,
-                    searchSlot = {
-                        SearchInput(
-                            query = q,
-                            onChange = onQueryChange,
-                            downTarget = when {
-                                state is SearchUiState.Results && (state.people.isNotEmpty() || state.items.isNotEmpty()) ->
-                                    firstResultFocus
-                                state !is SearchUiState.Results && groups.groups.isNotEmpty() -> firstGroupFocus
-                                state == SearchUiState.NoMatches && emptySlot.isNotEmpty() -> firstSlotFocus
-                                else -> null
-                            },
-                            focusRequester = fieldFocus,
-                            focusFirst = !returning,
-                        )
+                onAccountClick = onAccountClick,
+                noticesBell = noticesBell,
+            ),
+            activeAccount = activeAccount,
+            modifier = Modifier.holdsFocus(held),
+            searchSlot = {
+                SearchInput(
+                    query = q,
+                    onChange = onQueryChange,
+                    downTarget = when {
+                        state is SearchUiState.Results && (state.people.isNotEmpty() || state.items.isNotEmpty()) ->
+                            firstResultFocus
+                        state !is SearchUiState.Results && groups.groups.isNotEmpty() -> firstGroupFocus
+                        state == SearchUiState.NoMatches && emptySlot.isNotEmpty() -> firstSlotFocus
+                        else -> null
                     },
+                    focusRequester = fieldFocus,
+                    focusFirst = !returning,
                 )
+            },
+        ) {
                 // A gutter from the rail's line and the top bar's; the results
                 // run on to the screen's right and bottom edges, their end
                 // and bottom gutter inside them (ResultsGrid), the messages
@@ -334,7 +336,6 @@ internal fun SearchContent(
                     SaidPolitely(groups.said)
                 }
             }
-        }
     }
 }
 

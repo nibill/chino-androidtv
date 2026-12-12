@@ -79,9 +79,9 @@ import cloud.nalet.chino.tv.data.api.kindOfStatus
 import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.ui.library.CardAction
 import cloud.nalet.chino.tv.ui.library.CardActionsMenu
-import cloud.nalet.chino.tv.ui.library.TvSideRail
-import cloud.nalet.chino.tv.ui.library.TvTopBar
-import cloud.nalet.chino.tv.ui.notices.NoticesBell
+import cloud.nalet.chino.tv.ui.frame.FrameNav
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.TvFrame
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoFocus
 import cloud.nalet.chino.tv.ui.theme.ChinoMonoFamily
@@ -122,19 +122,6 @@ import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
  * **more** (19.12).
  */
 
-/** Where the frame's items lead: the rail's, the top bar's. */
-class FrameNav(
-    val onHome: () -> Unit = {},
-    val onMovies: () -> Unit = {},
-    val onSeries: () -> Unit = {},
-    val onWatchlist: () -> Unit = {},
-    val onZap: () -> Unit = {},
-    val onSettings: () -> Unit = {},
-    val onSearch: () -> Unit = {},
-    val onAccountClick: () -> Unit = {},
-    val noticesBell: NoticesBell? = null,
-)
-
 /** The timers a page waits on for its list: the app's, or a test's clock. */
 internal val LocalPageTimers = staticCompositionLocalOf<Timers?> { null }
 
@@ -159,27 +146,8 @@ private fun AddonFrame(
 ) {
     ChinoPage {
         Box(modifier = Modifier.fillMaxSize().then(if (held != null) Modifier.holdsFocus(held) else Modifier)) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                TvSideRail(
-                    activeType = "addon", // no view of the rail's own
-                    onHome = nav.onHome,
-                    onMovies = nav.onMovies,
-                    onSeries = nav.onSeries,
-                    onSettings = nav.onSettings,
-                    onZap = nav.onZap,
-                    onWatchlist = nav.onWatchlist,
-                    moreActive = true,
-                    activeFocus = railFocus,
-                )
-                Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                    TvTopBar(
-                        onSearch = nav.onSearch,
-                        noticesBell = nav.noticesBell,
-                        activeAccount = activeAccount,
-                        onAccountClick = nav.onAccountClick,
-                    )
-                    Box(modifier = Modifier.fillMaxSize()) { content() }
-                }
+            TvFrame(current = RailItem.More, nav = nav, activeAccount = activeAccount, railFocus = railFocus) {
+                Box(modifier = Modifier.fillMaxSize()) { content() }
             }
             overlay?.content?.invoke(this)
         }

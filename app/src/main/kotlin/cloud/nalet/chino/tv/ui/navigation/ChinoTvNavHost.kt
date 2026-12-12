@@ -37,7 +37,7 @@ import cloud.nalet.chino.tv.data.addons.routeValues
 import cloud.nalet.chino.tv.data.addons.valuesOfRoute
 import cloud.nalet.chino.tv.ui.addons.AddonPageScreen
 import cloud.nalet.chino.tv.ui.addons.AddonReads
-import cloud.nalet.chino.tv.ui.addons.FrameNav
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.addons.LocalAddonMore
 import cloud.nalet.chino.tv.ui.addons.MoreScreen
 import cloud.nalet.chino.tv.ui.addons.ContributionsReading

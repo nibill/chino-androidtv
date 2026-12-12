@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.profile
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
@@ -46,8 +49,6 @@ import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.data.model.Item
 import cloud.nalet.chino.tv.data.model.episodeCode
 import cloud.nalet.chino.tv.ui.auth.Avatar
-import cloud.nalet.chino.tv.ui.library.TvSideRail
-import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
 import cloud.nalet.chino.tv.ui.theme.ChinoBg
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
@@ -88,24 +89,21 @@ fun ProfileScreen(
 ) {
     val state by viewModel.state.collectAsState()
     ChinoPage {
-        Row(modifier = Modifier.fillMaxSize()) {
-            TvSideRail(
-                activeType = null,
-                settingsActive = true,
+        TvFrame(
+            current = RailItem.Settings,
+            nav = FrameNav(
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = onSettings,
-            )
-            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                TvTopBar(
-                    onSearch = onSearch,
-                    noticesBell = noticesBell,
-                    activeAccount = activeAccount,
-                    onAccountClick = onAccountClick,
-                )
+                onSearch = onSearch,
+                onAccountClick = onAccountClick,
+                noticesBell = noticesBell,
+            ),
+            activeAccount = activeAccount,
+        ) {
                 when (val s = state) {
                     ProfileUiState.Loading -> Centered("Loading your account…")
                     is ProfileUiState.Error -> LoadError(
@@ -120,7 +118,6 @@ fun ProfileScreen(
                     )
                 }
             }
-        }
     }
 }
 

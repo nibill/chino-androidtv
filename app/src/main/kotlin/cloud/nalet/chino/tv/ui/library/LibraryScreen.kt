@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.library
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.CardPlace
 import cloud.nalet.chino.tv.ui.theme.cardWords
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -302,11 +305,9 @@ internal fun LibraryContent(
     // scrollable Column on the right.
     // Outer Box hosts the card-actions menu overlay on top of the whole page.
     Box(modifier = Modifier.fillMaxSize()) {
-    androidx.compose.foundation.layout.Row(modifier = Modifier.fillMaxSize()) {
-        TvSideRail(
-            // On the library Home is always active; the Film/Tv buttons now
-            // navigate to the dedicated Movies/Shows browse pages.
-            activeType = null,
+    TvFrame(
+        current = RailItem.Home,
+        nav = FrameNav(
             // Rail Home while already on the library: re-park focus on the
             // hero Play (bump the nonce) AND clear any active filter. Plain
             // onFilterChange wouldn't re-fire the focus effect.
@@ -316,16 +317,14 @@ internal fun LibraryContent(
             onWatchlist = onWatchlist,
             onSettings = onSettings,
             onZap = onZap,
-        )
-        Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-            TvTopBar(
-                onSearch = onSearch,
-                noticesBell = noticesBell,
-                activeAccount = activeAccount,
-                onAccountClick = onAccountClick,
-                searchFocusRequester = searchFocus,
-                searchDownTarget = heroPlayFocus,
-            )
+            onSearch = onSearch,
+            onAccountClick = onAccountClick,
+            noticesBell = noticesBell,
+        ),
+        activeAccount = activeAccount,
+        searchFocus = searchFocus,
+        searchDownTarget = heroPlayFocus,
+    ) {
             // Outer column scrolls so DPAD_DOWN can walk past the visible
             // portion. The rail + TopBar stay fixed; only the
             // hero / chips / shelves move under the camera - out to the
@@ -480,7 +479,6 @@ internal fun LibraryContent(
         }
             }
             }
-        }
         }
         // Card-actions overlay — a single instance hosted above the whole page
         // so its scrim dims the rail + topbar + shelves. Opened by hold-OK on

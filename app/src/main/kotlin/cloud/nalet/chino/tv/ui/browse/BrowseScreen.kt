@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.browse
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
@@ -69,8 +72,6 @@ import cloud.nalet.chino.tv.ui.library.CardMenuOverlay
 import cloud.nalet.chino.tv.ui.library.CardMenuRequest
 import cloud.nalet.chino.tv.ui.library.besidesOf
 import cloud.nalet.chino.tv.ui.library.FilterChip
-import cloud.nalet.chino.tv.ui.library.TvSideRail
-import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.library.cardActions
 import cloud.nalet.chino.tv.ui.theme.WatchedMark
 import cloud.nalet.chino.tv.ui.theme.WatchlistMark
@@ -120,24 +121,22 @@ fun BrowseScreen(
     }
     ChinoPage {
         Box(modifier = Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                TvSideRail(
-                    activeType = type,
+            TvFrame(
+                current = if (type == "series") RailItem.Shows else RailItem.Movies,
+                nav = FrameNav(
                     onHome = onHomeNav,
                     onMovies = onMoviesNav,
                     onSeries = onSeriesNav,
                     onWatchlist = onWatchlist,
                     onZap = onZapNav,
                     onSettings = onSettings,
-                    activeFocus = railFocus,
-                )
-                Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                    TvTopBar(
-                        onSearch = onSearch,
-                        noticesBell = noticesBell,
-                        activeAccount = activeAccount,
-                        onAccountClick = onAccountClick,
-                    )
+                    onSearch = onSearch,
+                    onAccountClick = onAccountClick,
+                    noticesBell = noticesBell,
+                ),
+                activeAccount = activeAccount,
+                railFocus = railFocus,
+            ) {
                     when (val s = state) {
                         BrowseUiState.Loading -> Centered(pageTitle, loading = true)
                         is BrowseUiState.Error -> LoadError(
@@ -161,7 +160,6 @@ fun BrowseScreen(
                         )
                     }
                 }
-            }
             // Closing it gives the focus back to the card that opened it, or
             // the one beside it where a pick took it away, else the first
             // chip - never the rail's Home.

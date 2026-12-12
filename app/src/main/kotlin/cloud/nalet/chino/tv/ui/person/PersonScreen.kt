@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.person
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.scrim
@@ -65,8 +68,6 @@ import androidx.tv.material3.Text
 import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.ui.browse.PosterGridCard
 import cloud.nalet.chino.tv.ui.detail.formatRoles
-import cloud.nalet.chino.tv.ui.library.TvSideRail
-import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.Shell
 import kotlinx.coroutines.launch
 
@@ -105,23 +106,21 @@ fun PersonScreen(
     val readMoreFocus = remember { FocusRequester() }
     ChinoPage {
         Box(modifier = Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                TvSideRail(
-                    activeType = "person", // non-matching → no rail item highlighted
+            TvFrame(
+                current = null,
+                nav = FrameNav(
                     onHome = onHomeNav,
                     onMovies = onMoviesNav,
                     onSeries = onSeriesNav,
                     onWatchlist = onWatchlist,
                     onZap = onZapNav,
                     onSettings = onSettings,
-                )
-                Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                    TvTopBar(
-                        onSearch = onSearch,
-                        noticesBell = noticesBell,
-                        activeAccount = activeAccount,
-                        onAccountClick = onAccountClick,
-                    )
+                    onSearch = onSearch,
+                    onAccountClick = onAccountClick,
+                    noticesBell = noticesBell,
+                ),
+                activeAccount = activeAccount,
+            ) {
                     when (val s = state) {
                         PersonUiState.Loading -> Centered("Loading…")
                         // Back where the person is gone or not the viewer's to
@@ -142,7 +141,6 @@ fun PersonScreen(
                         )
                     }
                 }
-            }
             val ready = state as? PersonUiState.Ready
             val biography = ready?.biography
             if (readingBiography && biography != null) {

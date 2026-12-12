@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.notices
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import androidx.tv.material3.MaterialTheme
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
@@ -63,8 +66,6 @@ import cloud.nalet.chino.tv.data.plainText
 import cloud.nalet.chino.tv.ui.addons.LocalAddonGo
 import cloud.nalet.chino.tv.ui.addons.contributionsView
 import cloud.nalet.chino.tv.ui.library.TvIconCell
-import cloud.nalet.chino.tv.ui.library.TvSideRail
-import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
 import cloud.nalet.chino.tv.ui.theme.ChinoMuted
 import cloud.nalet.chino.tv.ui.theme.ChinoSurface
@@ -125,23 +126,21 @@ fun NoticesScreen(
         }
     }
     ChinoPage {
-        Row(modifier = Modifier.fillMaxSize()) {
-            TvSideRail(
-                activeType = "notices", // non-matching → no rail item highlighted
+        TvFrame(
+            current = RailItem.Notifications,
+            nav = FrameNav(
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = onSettings,
-            )
-            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                TvTopBar(
-                    onSearch = onSearch,
-                    noticesBell = noticesBell,
-                    activeAccount = activeAccount,
-                    onAccountClick = onAccountClick,
-                )
+                onSearch = onSearch,
+                onAccountClick = onAccountClick,
+                noticesBell = noticesBell,
+            ),
+            activeAccount = activeAccount,
+        ) {
                 // The signed-in person's notices only, once asked for them.
                 NoticesList(
                     list = state.list.takeIf { account != null && state.isFor(account) },
@@ -161,7 +160,6 @@ fun NoticesScreen(
                     onDelete = { notice -> if (account != null) viewModel.delete(account, notice) },
                 )
             }
-        }
     }
 }
 

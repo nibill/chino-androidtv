@@ -1,5 +1,8 @@
 package cloud.nalet.chino.tv.ui.watchlist
 
+import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.scrim
@@ -77,8 +80,6 @@ import cloud.nalet.chino.tv.data.model.Item
 import cloud.nalet.chino.tv.data.model.episodeCode
 import cloud.nalet.chino.tv.ui.browse.PosterGridCard
 import cloud.nalet.chino.tv.ui.library.SeeAllCard
-import cloud.nalet.chino.tv.ui.library.TvSideRail
-import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
 import cloud.nalet.chino.tv.ui.theme.ChinoBg
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
@@ -148,24 +149,21 @@ fun WatchlistScreen(
     }
     ChinoPage {
         Box(modifier = Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                TvSideRail(
-                    activeType = "watchlist",
+            TvFrame(
+                current = RailItem.Watchlist,
+                nav = FrameNav(
                     onHome = onHomeNav,
                     onMovies = onMoviesNav,
                     onSeries = onSeriesNav,
-                    onSettings = onSettings,
-                    onZap = onZapNav,
                     onWatchlist = onWatchlist,
-                    watchlistActive = true,
-                )
-                Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
-                    TvTopBar(
-                        onSearch = onSearch,
-                        noticesBell = noticesBell,
-                        activeAccount = activeAccount,
-                        onAccountClick = onAccountClick,
-                    )
+                    onZap = onZapNav,
+                    onSettings = onSettings,
+                    onSearch = onSearch,
+                    onAccountClick = onAccountClick,
+                    noticesBell = noticesBell,
+                ),
+                activeAccount = activeAccount,
+            ) {
                     when (val s = state) {
                         WatchlistUiState.Loading -> Centered("Loading your lists…")
                         is WatchlistUiState.Error -> LoadError(
@@ -214,7 +212,6 @@ fun WatchlistScreen(
                         }
                     }
                 }
-            }
 
             when (val ov = overlay) {
                 null -> Unit
