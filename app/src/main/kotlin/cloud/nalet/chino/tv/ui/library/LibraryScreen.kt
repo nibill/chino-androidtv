@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items as tvRowItems
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -1757,10 +1756,8 @@ private fun CenterText(text: String) {
     }
 }
 
-/** Round, focusable, clickable avatar tile for the library top bar.
- *  Renders the active user's gravatar (or initial+colour fallback) inside
- *  a 44dp circle with a focus ring. Matches the avatar pattern used in
- *  chino-web's top-right account chip, scaled for TV viewing distance. */
+/** The active account's avatar in the top bar: a square button, the focus
+ *  style's ring square around it, where chino-web has its account menu. */
 @Composable
 private fun AccountAvatarButton(
     account: cloud.nalet.chino.tv.data.auth.Account,

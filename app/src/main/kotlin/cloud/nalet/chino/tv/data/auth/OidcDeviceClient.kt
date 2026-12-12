@@ -209,7 +209,7 @@ class OidcDeviceClient(
 
     /** Calls Keycloak's userinfo endpoint to extract identity claims. Used
      *  to populate the Account row after a fresh device-flow completion
-     *  (sub → account id, name → displayName, email → gravatar). */
+     *  (sub → account id, name → displayName, email → the avatar's colour). */
     suspend fun fetchUserInfo(accessToken: String): UserInfo? = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url(userinfoEndpoint)
