@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 // words.
 val ChinoBg = Color(0xFF0B0F19)           // nalet.bg — primary canvas
 val ChinoSurface = Color(0xFF11161F)      // nalet.surface
+val ChinoPanel = Color(0xFF0D1117)        // nalet.bg-2 — the TV's open rail
 val ChinoSurfaceHi = Color(0xFF161B26)    // nalet.surface-2
 val ChinoBorder = Color(0xFF1F2633)       // nalet.border
 val ChinoBorderHi = Color(0xFF2A3142)     // nalet.border-2

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
@@ -246,6 +247,10 @@ fun Modifier.focusStyle(
     filled: Boolean = false,
     cameFrom: Boolean = false,
     ringGap: Color? = null,
+    /** Where it grows from: its middle, or - a row of the TV's rail - the
+     *  middle of its left edge, so its ring never crosses the safe area's
+     *  line. */
+    origin: TransformOrigin = TransformOrigin.Center,
 ): Modifier {
     val progress by animateFloatAsState(
         targetValue = if (focus.focused) 1f else 0f,
@@ -315,6 +320,7 @@ fun Modifier.focusStyle(
             val grown = 1f + (kind.growth - 1f) * progress
             scaleX = grown
             scaleY = grown
+            transformOrigin = origin
         }
         .drawWithContent {
             if (fill != null && fill.alpha > 0f) drawRect(fill)
