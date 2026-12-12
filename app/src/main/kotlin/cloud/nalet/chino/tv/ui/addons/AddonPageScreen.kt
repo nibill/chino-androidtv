@@ -382,6 +382,7 @@ private fun PageShown(
     val shown by reads.shown.collectAsState()
     LaunchedEffect(shown is Shown.Gone) { if (shown is Shown.Gone) onGone() }
     val back = rememberReturnFocus()
+    back.keptBy(held)
     val first = remember { FocusRequester() }
     val actions = rememberPageActions(c, reads, timers)
     // The buttons of a page for one thing, each by its action.
@@ -447,9 +448,9 @@ private fun PageShown(
                     // drawn; one not drawn is given it here, and where it is
                     // gone, the page's first takes it.
                     repeat(RETURN_FRAMES) { withFrameNanos { } }
-                    if (back.pending && !back.restore() && !held.put(first)) held.put(railFocus)
-                } else if (!held.put(first)) {
-                    held.put(railFocus)
+                    if (back.pending && !back.restore() && held.mayGive() && !held.put(first)) held.put(railFocus)
+                } else if (!held.give(first)) {
+                    held.give(railFocus)
                 }
             }
             // "try again" takes it, where the person hasn't moved it.

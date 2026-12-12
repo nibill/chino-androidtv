@@ -559,6 +559,20 @@ class ReturnFocus internal constructor(private val opened: MutableState<String?>
         opened.value = null
     }
 
+    // The screen's held focus: where the person moves it, nothing is given
+    // back.
+    private var held: HeldFocus? = null
+
+    /** The screen keeps its focus with [held] - on the first result, Play or
+     *  the rail while the item isn't drawn again yet: the item takes it back
+     *  only from where the screen holds it, and where the person moves it
+     *  meanwhile, nothing is given back ([forget]). */
+    fun keptBy(held: HeldFocus) {
+        if (this.held === held) return
+        this.held = held
+        held.onMoved = ::forget
+    }
+
     /** The key of the item whose open the screen comes back from, the focus
      *  not given back to it yet; null for none, and while the screen that
      *  opened it still shows. An item drawn only once its content is
@@ -572,8 +586,14 @@ class ReturnFocus internal constructor(private val opened: MutableState<String?>
      *  gives the focus elsewhere. */
     suspend fun restore(): Boolean {
         val key = opened.value ?: return false
+        val held = held
+        if (held != null && !held.mayGive()) {
+            forget()
+            return false
+        }
         opened.value = null
         val item = items.getOrPut(key) { FocusRequester() }
+        if (held != null) return held.put(item, RESTORE_FRAMES)
         repeat(RESTORE_FRAMES) {
             if (runCatching { item.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) return true
             withFrameNanos { }

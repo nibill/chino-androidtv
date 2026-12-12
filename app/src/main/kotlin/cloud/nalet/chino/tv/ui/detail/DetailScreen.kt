@@ -90,6 +90,8 @@ import cloud.nalet.chino.tv.ui.theme.ItemFocus
 import cloud.nalet.chino.tv.ui.theme.PosterImage
 import cloud.nalet.chino.tv.ui.theme.ReadingOrder
 import cloud.nalet.chino.tv.ui.theme.focusStyle
+import cloud.nalet.chino.tv.ui.theme.holdsFocus
+import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.inWrappingRow
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.ReturnFocus
@@ -289,10 +291,17 @@ private fun DetailContent(
     // they were (both saved with the page). Coming back so, the episode an
     // episode entry lands on leaves the focus where it was.
     val back = rememberReturnFocus()
+    val held = rememberHeldFocus()
+    back.keptBy(held)
     val returning = remember { back.pending }
     // A section's card gives the focus back itself, once its section is
-    // answered again and shows (TitleSections).
-    LaunchedEffect(Unit) { if (back.openedBy?.startsWith("$SECTION_RETURN/") != true) back.restore() }
+    // answered again and shows (TitleSections); meanwhile Play has it, so
+    // that something has it at every moment (zaentrum/zaentrum#724), and
+    // where the person moves it the card leaves it there.
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (back.openedBy?.startsWith("$SECTION_RETURN/") == true) held.give(playFocus) else back.restore()
+    }
     // The sections of the server's addons (docs/chino, addons in the apps,
     // 19.5.2): asked once the page's own parts show - the page is Ready with
     // them - for the title, or an episode's show; after more like this, or
@@ -317,6 +326,7 @@ private fun DetailContent(
         modifier = Modifier
             .fillMaxSize()
             .background(ChinoBg)
+            .holdsFocus(held)
             .onGloballyPositioned {
                 pageTop = it.boundsInWindow().top
                 pageHeight = it.size.height
@@ -438,6 +448,7 @@ private fun DetailContent(
                     onToggleWatched = onToggleWatched,
                     onTrailerLaunch = onTrailerLaunch,
                     onPlayTrailer = onPlayTrailer,
+                    playFocus = playFocus,
                 )
                 }
                 // Four lines at most, ending in "…" where it is cut: never
@@ -559,10 +570,12 @@ internal fun DetailActions(
     onToggleWatched: () -> Unit,
     onTrailerLaunch: () -> Unit,
     onPlayTrailer: (extraId: String) -> Unit,
+    /** Play's requester: where the page gives it the focus. */
+    playFocus: FocusRequester? = null,
 ) {
     val watched = item.watchedAt != null
     val trailer = trailerChoice(item)
-    val order = remember(canResume, trailer != null) {
+    val order = remember(canResume, trailer != null, playFocus) {
         ReadingOrder(
             buildList {
                 add("play")
@@ -570,6 +583,7 @@ internal fun DetailActions(
                 if (trailer != null) add("trailer")
                 addAll(listOf("watchlist", "lists", "watched", "liked"))
             },
+            requester = { key -> if (key == "play" && playFocus != null) playFocus else FocusRequester() },
         )
     }
     FlowRow(

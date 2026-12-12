@@ -453,7 +453,61 @@ class SearchGroupsScreenTest {
     }
 
     @Test
-    fun backWhereTheGroupDoesNotShowAgainGivesTheFocusToTheField() {
+    fun `zaentrum 724 back with a slow group holds the focus on the first result until the card shows`() {
+        state = library("Tears of Steel", "Coffee Run", "Pioneer One")
+        var slow = false
+        val reads = ListedReads(listOf(group)) { _, _ -> if (slow) null else cards }
+        show(reads)
+        advance(250)
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        repeat(4) { press(Key.DirectionRight) }
+        assertFocusOn("along the group", "The Daily Dweebs")
+        press(Key.DirectionCenter)
+        assertEquals("The Daily Dweebs", opened)
+        slow = true
+        compose.runOnIdle { opened = null }
+        compose.waitForIdle()
+        assertFocusOn("BACK, at once", "Tears of Steel")
+        advance(250)
+        assertEquals("asked again", 2, reads.asked.size)
+        assertFocusOn("while the group is asked", "Tears of Steel")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertFocusOn("a second on", "Tears of Steel")
+        compose.runOnIdle { reads.answer(synchronized(reads.held) { reads.held.keys.single() }, cards) }
+        compose.waitForIdle()
+        assertFocusOn("the group shown", "The Daily Dweebs")
+    }
+
+    @Test
+    fun `zaentrum 724 back with a slow group leaves the focus where the person moves it meanwhile`() {
+        state = library("Tears of Steel", "Coffee Run", "Pioneer One")
+        var slow = false
+        val reads = ListedReads(listOf(group)) { _, _ -> if (slow) null else cards }
+        show(reads)
+        advance(250)
+        press(Key.DirectionDown)
+        press(Key.DirectionDown)
+        repeat(4) { press(Key.DirectionRight) }
+        press(Key.DirectionCenter)
+        assertEquals("The Daily Dweebs", opened)
+        slow = true
+        compose.runOnIdle { opened = null }
+        compose.waitForIdle()
+        assertFocusOn("BACK, at once", "Tears of Steel")
+        advance(250)
+        // The person moves on while the group is asked.
+        press(Key.DirectionRight)
+        assertFocusOn("RIGHT", "Coffee Run")
+        compose.runOnIdle { reads.answer(synchronized(reads.held) { reads.held.keys.single() }, cards) }
+        compose.waitForIdle()
+        compose.onNodeWithText(heading).assertExists()
+        assertFocusOn("the group shown", "Coffee Run")
+    }
+
+    @Test
+    fun backWhereTheGroupDoesNotShowAgainLeavesTheFocusOnTheFirstResult() {
         state = library("Tears of Steel")
         var answer: ContentRead = cards
         show(ListedReads(listOf(group)) { _, _ -> answer })
@@ -466,11 +520,12 @@ class SearchGroupsScreenTest {
         answer = ContentRead.Failed(502)
         compose.runOnIdle { opened = null }
         compose.waitForIdle()
+        assertFocusOn("BACK, at once", "Tears of Steel")
         advance(250)
         assertEquals(0, headings())
         compose.mainClock.advanceTimeBy(4_000)
         compose.waitForIdle()
-        assertEquals("the field", focused())
+        assertFocusOn("the group never came", "Tears of Steel")
     }
 
     @Test
@@ -489,10 +544,10 @@ class SearchGroupsScreenTest {
         compose.waitForIdle()
         advance(250)
         assertEquals(0, headings())
-        // The person moves the focus before the field's wait is over.
-        press(Key.DirectionDown)
+        // The person moves the focus while the group is asked.
+        press(Key.DirectionRight)
         val moved = focused()
-        assertNotEquals("the field", moved)
+        assertFocusOn("RIGHT", "Coffee Run")
         compose.mainClock.advanceTimeBy(4_000)
         compose.waitForIdle()
         assertEquals("the field took the focus from where the person moved it", moved, focused())
@@ -513,14 +568,15 @@ class SearchGroupsScreenTest {
         compose.runOnIdle { opened = null }
         compose.waitForIdle()
         // The person moves the focus before the group is asked again.
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         val moved = focused()
+        assertFocusOn("RIGHT", "Coffee Run")
         advance(250)
         assertEquals(2, reads.asked.size)
         assertEquals("the card took the focus from where the person moved it", moved, focused())
         compose.mainClock.advanceTimeBy(4_000)
         compose.waitForIdle()
-        assertEquals("the field took the focus from where the person moved it", moved, focused())
+        assertEquals("the focus was taken from where the person moved it", moved, focused())
     }
 
     @Test
@@ -545,7 +601,7 @@ class SearchGroupsScreenTest {
     }
 
     @Test
-    fun backWhereTheCardIsNoLongerInItsGroupGivesTheFocusToTheField() {
+    fun backWhereTheCardIsNoLongerInItsGroupLeavesTheFocusOnTheFirstResult() {
         state = library("Tears of Steel")
         var answer: ContentRead = cards
         show(ListedReads(listOf(group)) { _, _ -> answer })
@@ -564,7 +620,7 @@ class SearchGroupsScreenTest {
         assertEquals(1, headings())
         compose.mainClock.advanceTimeBy(4_000)
         compose.waitForIdle()
-        assertEquals("the field", focused())
+        assertFocusOn("the card is gone", "Tears of Steel")
     }
 
     @Test

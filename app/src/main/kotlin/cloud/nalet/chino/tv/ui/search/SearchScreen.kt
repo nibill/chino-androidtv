@@ -15,6 +15,8 @@ import cloud.nalet.chino.tv.ui.theme.ChinoCard
 import cloud.nalet.chino.tv.ui.theme.ChinoFocus
 import cloud.nalet.chino.tv.ui.theme.FocusKind
 import cloud.nalet.chino.tv.ui.theme.focusStyle
+import cloud.nalet.chino.tv.ui.theme.holdsFocus
+import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.shelfPadding
 import cloud.nalet.chino.tv.ui.theme.shelfRoom
@@ -96,8 +98,6 @@ import cloud.nalet.chino.tv.ui.theme.WatchlistMark
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cloud.nalet.chino.tv.data.addons.GROUP_AFTER_KEY_MS
-import cloud.nalet.chino.tv.data.addons.GROUP_WITHIN_MS
 import cloud.nalet.chino.tv.data.addons.Timers
 import cloud.nalet.chino.tv.ui.addons.AddonSearchGroup
 import cloud.nalet.chino.tv.ui.addons.SEARCH_POSTERS_IN_LINE
@@ -107,12 +107,6 @@ import cloud.nalet.chino.tv.ui.addons.SearchPosterGap
 import cloud.nalet.chino.tv.ui.addons.rememberSearchGroups
 import cloud.nalet.chino.tv.ui.theme.ReturnFocus
 import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
-import cloud.nalet.chino.tv.ui.theme.requestSoon
-import kotlinx.coroutines.delay
-
-/** Back from what a group's card opened, how long past a group's time the
- *  field waits before it takes the focus where no card did. */
-private const val RETURN_SLACK_MS = 500L
 
 /** Frames a group's card is given to take the focus again in its group
  *  after the library's results. */
@@ -203,19 +197,16 @@ internal fun SearchContent(
     // addons in the apps, 19.5.1): after the library's results, or under its
     // message where it has none to show; never holding them back.
     val groups = rememberSearchGroups(q, libraryDone = libraryDoneFor == q, timers = groupTimers)
-    // BACK from what a group's card opened gives the focus back to the card,
-    // once its group shows again; the field takes it only where no card is
-    // to have it back. Neither takes it where the person moved it meanwhile
-    // (the screen's Row, below).
+    // BACK from what a group's card opened: the first result has the focus
+    // at once - the field where nothing was found - so that something has
+    // it at every moment (zaentrum/zaentrum#724); the card takes it back once
+    // its group shows again, unless the person has moved it meanwhile. A
+    // group that doesn't come leaves it where it is.
     val back = rememberReturnFocus()
+    val held = rememberHeldFocus()
+    back.keptBy(held)
     val returning = remember { back.pending }
     val fieldFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        if (!returning) return@LaunchedEffect
-        // A group shows within its time or never.
-        delay(GROUP_AFTER_KEY_MS + GROUP_WITHIN_MS + RETURN_SLACK_MS)
-        if (back.pending && !back.restore()) requestSoon(fieldFocus)
-    }
     // DOWN from the search field goes to the first row of what was found:
     // the first title, else the first of the cast & crew, who show after the
     // titles and at the top only where no title matched; with no match, the
@@ -237,19 +228,21 @@ internal fun SearchContent(
         val key = carried ?: return@LaunchedEffect
         // Its group's line scrolls to it and gives it the focus itself.
         back.returnsTo(key)
+        held.carry()
         repeat(KEPT_FRAMES) { withFrameNanos { } }
-        if (back.pending && !back.restore() && !requestSoon(firstResultFocus)) requestSoon(fieldFocus)
+        if (back.pending && !back.restore() && !held.put(firstResultFocus)) held.put(fieldFocus)
+    }
+    LaunchedEffect(Unit) {
+        if (returning && !held.give(firstResultFocus)) held.give(fieldFocus)
     }
     // Integrated into the app shell — rail + top bar — with the LIVE search
     // field hosted IN the top bar (web parity: the search input lives in the
     // header), instead of a standalone full-screen page.
     ChinoPage {
-        // The screen gives the focus back to a card, or to the field, only
-        // from nothing: the screen's own requests clear the return before
-        // they ask, so an item that takes the focus while the screen comes
-        // back is one the person moved to - the grid's scroll to the group,
-        // the card and the field leave it there.
-        Row(modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus && back.openedBy != null) back.forget() }) {
+        // Where the person moves the focus while the screen comes back, the
+        // return is forgotten: the grid's scroll to the group and the card
+        // leave it there.
+        Row(modifier = Modifier.fillMaxSize().holdsFocus(held)) {
             cloud.nalet.chino.tv.ui.library.TvSideRail(
                 activeType = "search", // non-matching → no rail item highlighted
                 onHome = onHomeNav,

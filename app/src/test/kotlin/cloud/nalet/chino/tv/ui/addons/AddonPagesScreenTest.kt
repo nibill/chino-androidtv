@@ -686,6 +686,41 @@ class AddonPagesScreenTest {
     }
 
     @Test
+    fun `zaentrum 724 back to a card of a page read slowly holds the rail until the card shows`() {
+        var slow = false
+        val reads = ListedReads(all) { c, _ -> if (slow) null else answers(c) }
+        show(reads, page(discover))
+        press(Key.DirectionRight)
+        assertFocusOn("RIGHT", "Sintel")
+        press(Key.DirectionCenter)
+        slow = true
+        pressBack()
+        assertFocusOn("BACK, while the page is read again", MORE)
+        compose.runOnIdle { reads.answer(synchronized(reads.held) { reads.held.keys.single() }, rows) }
+        compose.waitForIdle()
+        assertFocusOn("the page drawn", "Sintel")
+    }
+
+    @Test
+    fun `zaentrum 724 back to a card of a page read slowly leaves the focus where the person moves it meanwhile`() {
+        var slow = false
+        val reads = ListedReads(all) { c, _ -> if (slow) null else answers(c) }
+        show(reads, page(discover))
+        press(Key.DirectionRight)
+        assertFocusOn("RIGHT", "Sintel")
+        press(Key.DirectionCenter)
+        slow = true
+        pressBack()
+        assertFocusOn("BACK, while the page is read again", MORE)
+        press(Key.DirectionUp)
+        val moved = focused()
+        assertFalse("UP on the rail: the focus is still on more", moved.contains(MORE))
+        compose.runOnIdle { reads.answer(synchronized(reads.held) { reads.held.keys.single() }, rows) }
+        compose.waitForIdle()
+        assertEquals("the page drawn", moved, focused())
+    }
+
+    @Test
     fun backToACardOfAPageForOneThingsSectionComesToThatCard() {
         val reads = ListedReads(all) { c, _ -> answers(c) }
         show(reads, page(title, mapOf("id" to "7")))

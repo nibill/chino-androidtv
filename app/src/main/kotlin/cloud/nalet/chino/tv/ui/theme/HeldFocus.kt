@@ -37,6 +37,9 @@ class HeldFocus {
     private var moved = false
     internal var screenHas = false
 
+    /** Hears that the person moved the focus. */
+    var onMoved: (() -> Unit)? = null
+
     /** Whether the screen may give the focus on: nothing on it has the focus,
      *  or the person hasn't moved it since the screen put it. */
     fun mayGive(): Boolean = !screenHas || !moved
@@ -63,6 +66,13 @@ class HeldFocus {
     internal fun afterArrow() {
         if (moved || at?.hasFocus() == true) return
         moved = true
+        onMoved?.invoke()
+    }
+
+    /** The screen carries the focus the person put on an item along with
+     *  it, as the item goes elsewhere on the screen: it may give it on. */
+    fun carry() {
+        moved = false
     }
 }
 

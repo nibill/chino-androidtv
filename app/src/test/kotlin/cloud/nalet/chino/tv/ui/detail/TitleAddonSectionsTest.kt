@@ -67,6 +67,7 @@ import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -448,6 +449,67 @@ class TitleAddonSectionsTest {
         compose.runOnIdle { opened = null }
         settle()
         assertFocusOn("BACK", "The Daily Dweebs")
+    }
+
+    /** A title whose row of cards is read slowly once [slow]: held until the
+     *  test answers it. */
+    private var slow = false
+
+    private fun slowly() = ListedReads(listOf(facts, row)) { c, _ ->
+        when {
+            c.key == "this-title" -> factsRead
+            slow -> null
+            else -> cardsRead
+        }
+    }
+
+    /** Opens the row's fifth card and comes back, its row read slowly. */
+    private fun openTheFifthCardAndComeBack(reads: ListedReads) {
+        show(reads)
+        focusCard("Elephants Dream")
+        press(Key.DirectionDown)
+        repeat(4) { press(Key.DirectionRight) }
+        assertFocusOn("along the row", "The Daily Dweebs")
+        press(Key.DirectionCenter)
+        assertEquals("The Daily Dweebs", opened)
+        slow = true
+        compose.runOnIdle { opened = null }
+        settle()
+    }
+
+    @Test
+    fun `zaentrum 724 back with a slow section holds the focus on play until the card shows`() {
+        val reads = slowly()
+        openTheFifthCardAndComeBack(reads)
+        assertFocusOn("BACK, at once", "play")
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.waitForIdle()
+        assertFocusOn("while the section is asked", "play")
+        compose.runOnIdle { reads.answer(synchronized(reads.held) { reads.held.keys.single() }, cardsRead) }
+        settle()
+        assertFocusOn("the section shown", "The Daily Dweebs")
+    }
+
+    @Test
+    fun `zaentrum 724 back with a slow section leaves the focus where the person moves it meanwhile`() {
+        val reads = slowly()
+        openTheFifthCardAndComeBack(reads)
+        assertFocusOn("BACK, at once", "play")
+        press(Key.DirectionRight)
+        val moved = focused()
+        assertFalse("RIGHT from play", moved.contains("play"))
+        compose.runOnIdle { reads.answer(synchronized(reads.held) { reads.held.keys.single() }, cardsRead) }
+        settle()
+        assertEquals("the section shown", moved, focused())
+    }
+
+    @Test
+    fun `zaentrum 724 back where the section never comes leaves the focus on play`() {
+        val reads = slowly()
+        openTheFifthCardAndComeBack(reads)
+        compose.runOnIdle { reads.answer(synchronized(reads.held) { reads.held.keys.single() }, ContentRead.Failed(502)) }
+        settle()
+        assertFocusOn("the section left out", "play")
     }
 
 
