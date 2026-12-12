@@ -52,6 +52,9 @@ private val painted = mapOf(
     "red" to (0xFF6B2E2E to 0xFF1C0E0E),
     "teal" to (0xFF2A5A6B to 0xFF0E191C),
     "olive" to (0xFF6B5A26 to 0xFF1C180B),
+    // One colour nothing else on a screen has: where it is drawn, and how
+    // large, is measured by its pixels.
+    "magenta" to (0xFFFF00FF to 0xFFFF00FF),
 )
 
 private fun paint(top: Long, bottom: Long): Bitmap {

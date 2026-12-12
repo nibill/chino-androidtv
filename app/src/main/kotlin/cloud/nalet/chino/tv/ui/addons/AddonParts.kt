@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -107,6 +108,8 @@ import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.runToScreenEnd
 import cloud.nalet.chino.tv.ui.theme.shelfPadding
 import cloud.nalet.chino.tv.ui.theme.shelfRoom
+import cloud.nalet.chino.tv.ui.theme.tvDp
+import cloud.nalet.chino.tv.ui.theme.tvSp
 import coil.compose.SubcomposeAsyncImage
 
 /*
@@ -123,6 +126,18 @@ typealias OnOpen = (ContentOpen) -> Unit
 
 /** A card's width: the library's posters'. */
 val AddonCardWidth: Dp = 180.dp
+
+/** A list's row picture: 80 × 120 on a 1920 × 1080 screen (figure 19.13). */
+val AddonRowPictureWidth: Dp = tvDp(40f)
+val AddonRowPictureHeight: Dp = tvDp(60f)
+
+/** The poster of a page for one thing: 240 × 360 on a 1920 × 1080 screen
+ *  (figure 19.16). */
+val AddonPosterWidth: Dp = tvDp(120f)
+
+/** The test tag of the picture of "nothing here yet" and "couldn't load this
+ *  page". */
+internal const val STATE_PICTURE_TAG = "addon-state-picture"
 
 /** The text "Loading", as a screen reader hears a page that loads. */
 const val LOADING_NAME = "Loading"
@@ -459,7 +474,8 @@ fun AddonCardLine(
  *  of the error kind, drawn in its 160 by 120 units. */
 @Composable
 private fun Illustration(error: Boolean) {
-    Canvas(modifier = Modifier.width(160.dp).height(120.dp)) {
+    // 320 × 240 on a 1920 × 1080 screen (figure 19.23).
+    Canvas(modifier = Modifier.width(tvDp(160f)).height(tvDp(120f)).testTag(STATE_PICTURE_TAG)) {
         val u = size.width / 160f
         val frame = ChinoBorderControl
         val soft = ChinoBorderHi
@@ -497,10 +513,12 @@ private fun StateBlock(error: Boolean, title: String, modifier: Modifier, conten
     ) {
         Illustration(error)
         Spacer(Modifier.height(16.dp))
+        // 32 px on a 1920 × 1080 screen, as figure 19.23 has it.
         Text(
             text = title,
             color = ChinoFg,
             style = MaterialTheme.typography.titleMedium,
+            fontSize = tvSp(16f),
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
@@ -633,7 +651,7 @@ fun AddonBlocks(of: BlocksOf, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).background(ChinoSurface).padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Block(Modifier.width(48.dp).height(72.dp))
+                    Block(Modifier.width(AddonRowPictureWidth).height(AddonRowPictureHeight))
                     Column(modifier = Modifier.padding(top = 4.dp)) {
                         Block(Modifier.height(18.dp).width(224.dp))
                         Block(Modifier.padding(top = 8.dp).height(14.dp).width(72.dp))
@@ -643,7 +661,7 @@ fun AddonBlocks(of: BlocksOf, modifier: Modifier = Modifier) {
             }
             BlocksOf.Detail -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
-                    Block(Modifier.width(AddonCardWidth).aspectRatio(2f / 3f))
+                    Block(Modifier.width(AddonPosterWidth).aspectRatio(2f / 3f))
                     Column(modifier = Modifier.weight(1f)) {
                         Block(Modifier.height(40.dp).fillMaxWidth(0.5f))
                         Block(Modifier.padding(top = 16.dp).height(16.dp).fillMaxWidth(0.4f))

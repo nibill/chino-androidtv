@@ -324,7 +324,7 @@ fun ListRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AddonPicture(item.picture, item.title, origin, Modifier.width(48.dp).height(72.dp))
+        AddonPicture(item.picture, item.title, origin, Modifier.width(AddonRowPictureWidth).height(AddonRowPictureHeight))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 item.title,
@@ -493,7 +493,7 @@ fun DetailTemplate(
         )
         notice?.invoke()
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
-            AddonPicture(detail.picture, detail.title, origin, Modifier.width(AddonCardWidth).aspectRatio(2f / 3f))
+            AddonPicture(detail.picture, detail.title, origin, Modifier.width(AddonPosterWidth).aspectRatio(2f / 3f))
             Column(modifier = Modifier.weight(1f)) {
                 if (detail.title.isNotEmpty()) {
                     Text(

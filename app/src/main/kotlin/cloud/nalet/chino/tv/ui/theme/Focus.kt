@@ -52,7 +52,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
@@ -97,6 +99,9 @@ import kotlinx.coroutines.launch
  * this app's dp.
  */
 fun tvDp(value: Float): Dp = (value / UI_SCALE).dp
+
+/** A text size in the TV's own sp, as [tvDp]: 2 px on a 1920 × 1080 screen. */
+fun tvSp(value: Float): TextUnit = (value / UI_SCALE).sp
 
 /** How the focus style sits on an item, by how it sits on the screen. */
 enum class FocusKind(
