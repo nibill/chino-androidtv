@@ -922,6 +922,34 @@ class PlayerViewModel(
         return r
     }
 
+    /**
+     * A player error, as the player screen hands it on: read
+     * ([readPlayerError]), recovered from ([recoverFromError]; a master's
+     * 404 is given up at once), its automatic report filed and the error
+     * page put up as [playerErrorSteps] says. [positionMs] and
+     * [playWhenReady] are the player's as it failed. True where the screen
+     * prepares the same player again where it stands.
+     */
+    fun onPlayerError(error: androidx.media3.common.PlaybackException, positionMs: Long, playWhenReady: Boolean): Boolean {
+        val reading = readPlayerError(error, playWhenReady)
+        val recovery = if (reading.manifestMissing) {
+            Recovery.GiveUp
+        } else {
+            recoverFromError(positionMs, reading.httpStatus, reading.playing)
+        }
+        val steps = playerErrorSteps(error, reading, recovery)
+        if (steps.fileReport) {
+            reportPlayerErrorBug(
+                code = error.errorCodeName,
+                message = error.message,
+                stack = error.stackTraceToString(),
+                positionSec = positionMs / 1000L,
+            )
+        }
+        steps.stop?.let { reportPlaybackError(it.code, it.message, it.type, it.httpStatus, it.failedUrl) }
+        return steps.prepareInPlace
+    }
+
     private fun onTokenRefused(cur: PlayerUiState.Ready, positionMs: Long, playing: Boolean): Recovery {
         val now = clock()
         val atSec = (positionMs / 1000L).toInt()

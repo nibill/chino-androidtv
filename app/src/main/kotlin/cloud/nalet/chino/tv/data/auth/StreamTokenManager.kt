@@ -44,7 +44,7 @@ class StreamTokenManager(
     /** A token, the choice it was minted for and when it runs out. One
      *  immutable value, so a reader never sees a token of one account with the
      *  account or expiry of another. */
-    private data class Minted(val token: String, val choice: ActiveChoice, val expiresAtEpochMillis: Long)
+    private data class Minted(val token: String, val choice: ActiveChoice, val expiresAtEpochMillis: Long, val mintedAtEpochMillis: Long)
 
     private val mutex = Mutex()
 
@@ -53,11 +53,16 @@ class StreamTokenManager(
     private var minted: Minted? = null
 
     /** The cached token, where it is [choice]'s and has more than [SLACK_MS]
-     *  and at least [lifeMs] of its life left. */
+     *  and at least [lifeMs] of its life left - or was minted within the
+     *  last [FRESH_MS]: none the server signs lives longer, so a play longer
+     *  than a token's life takes the one just minted, and callers asking at
+     *  once share it. */
     private fun cached(choice: ActiveChoice, lifeMs: Long): String? {
         val kept = minted?.takeIf { it.choice == choice } ?: return null
-        val left = kept.expiresAtEpochMillis - now()
-        return kept.token.takeIf { left > SLACK_MS && left >= lifeMs }
+        val at = now()
+        val left = kept.expiresAtEpochMillis - at
+        val fresh = at - kept.mintedAtEpochMillis in 0 until FRESH_MS
+        return kept.token.takeIf { left > SLACK_MS && (left >= lifeMs || fresh) }
     }
 
     /**
@@ -87,10 +92,11 @@ class StreamTokenManager(
                 // Chosen anew while the token was asked for: whose bearer it was
                 // asked with is not known, so it is neither kept nor handed out.
                 if (activeChoice() != choice) return@repeat
+                val mintedAt = now()
                 val expiresAt = resp.expiresAt
                     ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
-                    ?: (now() + 6L * 60 * 60 * 1000)
-                minted = Minted(resp.token, choice, expiresAt)
+                    ?: (mintedAt + 6L * 60 * 60 * 1000)
+                minted = Minted(resp.token, choice, expiresAt, mintedAt)
                 return@runBlocking resp.token
             }
             throw IllegalStateException("the active account changed while its stream token was asked for")
@@ -113,5 +119,6 @@ class StreamTokenManager(
     companion object {
         private const val SLACK_MS = 5L * 60 * 1000 // refresh 5 min before expiry
         private const val MINT_ATTEMPTS = 3
+        private const val FRESH_MS = 60L * 1000
     }
 }

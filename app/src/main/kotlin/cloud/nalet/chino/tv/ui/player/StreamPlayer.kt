@@ -37,13 +37,17 @@ fun streamDataSourceFactory(container: AppContainer): OkHttpDataSource.Factory =
  * it yet). The default policy retries 3× with linear backoff; this one 6×,
  * backing off exponentially on a segment's 404, so the second viewer of a
  * cold item doesn't see a fatal error mid-stream. A 404 on the master is
- * permanent and fails at once. Other failure classes keep the default.
+ * permanent and fails at once. So does a 401, on any link: the stream token
+ * was refused, and asking again with it is refused again; the player signs
+ * anew instead (Recovery.SignAnew), once the error reaches it. Other failure
+ * classes keep the default.
  */
 class StreamLoadErrorPolicy : DefaultLoadErrorHandlingPolicy() {
     override fun getMinimumLoadableRetryCount(dataType: Int): Int = 6
 
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val ex = info.exception
+        if (ex is HttpDataSource.InvalidResponseCodeException && ex.responseCode == 401) return C.TIME_UNSET
         if (ex is HttpDataSource.InvalidResponseCodeException && ex.responseCode == 404) {
             // A 404 on the MANIFEST (.m3u8) is permanent — chino-stream has no
             // playback asset for this item ("no playback asset" / "file

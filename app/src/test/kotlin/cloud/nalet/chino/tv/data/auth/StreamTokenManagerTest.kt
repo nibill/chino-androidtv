@@ -247,4 +247,17 @@ class StreamTokenManagerTest {
         runBlocking { timed.refused("timed-1") }
         assertEquals("timed-2", timed.valid())
     }
+
+    @Test
+    fun `issue 63 callers asking for more than a token lives share the one just minted`() {
+        val sixAndAHalfHours = (6L * 60 + 30) * 60 * 1000
+        assertEquals("timed-1", timed.validFor(sixAndAHalfHours))
+        wall += 30_000
+        assertEquals("timed-1", timed.validFor(sixAndAHalfHours))
+        assertEquals("timed-1", timed.validFor(sixAndAHalfHours))
+        assertEquals(1, minted)
+        // Past the minute the next such play gets a fresher one.
+        wall += 60_000
+        assertEquals("timed-2", timed.validFor(sixAndAHalfHours))
+    }
 }

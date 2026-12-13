@@ -240,4 +240,86 @@ class StreamTokenRefusedTest {
         ready(vm)
         assertEquals(Recovery.StepDown("medium"), vm.recoverFromError(positionMs = 60_000, httpStatus = 502, playing = true))
     }
+
+    @Test
+    fun `a play resumed late in the title keeps a token that outlasts what is left of it`() {
+        // Kept token: one hour left. Resumed at 1 h 40 of 2 h: 20 minutes and
+        // the half hour's margin to go.
+        assertEquals("token-1", tokens.valid())
+        wall += 5L * 60 * 60 * 1000
+        assertEquals("token-1", ready(player(PlayMode.Title("t1", resumeSec = 6_000))).masterToken)
+    }
+
+    @Test
+    fun `a play resumed late signs anew where the kept token would not cover the margin`() {
+        // Kept token: 40 minutes left; 20 minutes to play and the half hour.
+        assertEquals("token-1", tokens.valid())
+        wall += (5L * 60 + 20) * 60 * 1000
+        assertEquals("token-2", ready(player(PlayMode.Title("t1", resumeSec = 6_000))).masterToken)
+    }
+
+    @Test
+    fun `a 401 rebuilds at the quality the viewer picked, not the server's default`() {
+        val vm = player()
+        val first = ready(vm)
+        vm.switchQuality("medium", atSec = 0)
+        val medium = ready(vm, after = first)
+        assertEquals("medium", medium.currentQuality)
+        assertEquals(Recovery.SignAnew, vm.recoverFromError(positionMs = 900_000, httpStatus = 401, playing = true))
+        val rebuilt = ready(vm, after = medium)
+        assertEquals("medium", rebuilt.currentQuality)
+        assertTrue(rebuilt.masterUrl.endsWith("&q=medium"))
+        assertEquals(900, rebuilt.resumePositionSec)
+    }
+
+    @Test
+    fun `a token refused right after signing anew is forgotten as the play stops`() {
+        val vm = player()
+        val first = ready(vm)
+        vm.recoverFromError(positionMs = 60_000, httpStatus = 401, playing = true)
+        assertEquals("token-2", ready(vm, after = first).masterToken)
+        assertEquals(Recovery.GiveUp, vm.recoverFromError(positionMs = 61_000, httpStatus = 401, playing = true))
+        // The next play, or picture, asks for another.
+        waitFor { tokens.valid() != "token-2" }
+        assertEquals("token-3", tokens.valid())
+    }
+
+    @Test
+    fun `a player error with a 401 as the screen hands it on signs anew, at the position, playing`() {
+        val vm = player()
+        val first = ready(vm)
+        assertFalse(vm.onPlayerError(playerError(401), positionMs = 3_331_000, playWhenReady = true))
+        val rebuilt = ready(vm, after = first)
+        assertEquals("token-2", rebuilt.masterToken)
+        assertEquals("high", rebuilt.currentQuality)
+        assertEquals(3_331, rebuilt.resumePositionSec)
+        assertFalse(rebuilt.startPaused)
+    }
+
+    @Test
+    fun `a player error with a 401 while paused rebuilds the player paused`() {
+        val vm = player()
+        val first = ready(vm)
+        vm.onPlayerError(playerError(401), positionMs = 2_400_000, playWhenReady = false)
+        assertTrue(ready(vm, after = first).startPaused)
+    }
+
+    @Test
+    fun `a second player error with a 401 right after signing anew ends on the sentence`() {
+        val vm = player()
+        val first = ready(vm)
+        vm.onPlayerError(playerError(401), positionMs = 60_000, playWhenReady = true)
+        ready(vm, after = first)
+        elapsed += 30_000
+        assertFalse(vm.onPlayerError(playerError(401), positionMs = 61_000, playWhenReady = true))
+        assertEquals(PlayerUiState.Error("The server didn't accept your sign-in."), vm.state.value)
+    }
+
+    @Test
+    fun `a player error with a 502 on the fly still steps down`() {
+        val vm = player()
+        val first = ready(vm)
+        assertFalse(vm.onPlayerError(playerError(502), positionMs = 60_000, playWhenReady = true))
+        assertEquals("medium", ready(vm, after = first).currentQuality)
+    }
 }

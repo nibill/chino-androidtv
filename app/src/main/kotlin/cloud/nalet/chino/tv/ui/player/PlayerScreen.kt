@@ -416,16 +416,10 @@ private fun ExoPlayback(
                 setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT or C.SELECTION_FLAG_FORCED)
             }.build()
             qoe?.let { listener -> it.addAnalyticsListener(listener) }
-            it.setMediaItem(mediaItem)
             // A new source of the playback, its master asked for now.
             viewModel.quality?.sourceRequested()
-            it.prepare()
-            if (ready.resumePositionSec > 0) {
-                it.seekTo(ready.resumePositionSec * 1000L)
-            }
-            // Paused where the player it replaces was paused: a rebuild for
-            // a token signed anew goes on when the viewer presses play.
-            it.playWhenReady = !ready.startPaused
+            // At the resume position; paused where it rebuilds a paused play.
+            startPlayer(it, mediaItem, ready)
         }
     }
 
@@ -655,59 +649,20 @@ private fun ExoPlayback(
                 }
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                // Position is read here on the player's looper, before
-                // anything hops threads.
-                val positionMs = player.currentPosition
                 // Recover before bothering the viewer with an error screen
-                // (PlaybackRecovery): an on-the-fly title drops a rung of its
-                // ladder — chino-stream's high rung is often the only one
-                // still warming when medium/low have been cached for hours —
-                // and a packaged one is tried again where it stands, then
-                // rebuilt at its quality. A 401 is the stream token, which the
-                // play outlived: signed anew and rebuilt where it stands, at
-                // its quality, paused where it was paused. The error UI only
-                // once that is spent.
-                val httpCause = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
-                // A manifest 404 = the item has no playback asset. No retry or
-                // rung can fix that (every rung 404s), so surface the "not
-                // available" message immediately.
-                val manifestMissing = httpCause?.responseCode == 404 &&
-                    (httpCause.dataSpec.uri.toString().contains(".m3u8"))
-                val recovery = if (manifestMissing) Recovery.GiveUp
-                else viewModel.recoverFromError(positionMs, httpCause?.responseCode, player.playWhenReady)
-                // Auto bug report — fire-and-forget + silent (BugReporter
-                // swallows every failure and session-throttles repeat
-                // fingerprints). Fires even when the recovery gets past it,
-                // so a flaky rung still lands on the backlog; not for a token
-                // that ran out and was signed anew, which is no fault.
-                if (recovery != Recovery.SignAnew) {
-                    viewModel.reportPlayerErrorBug(
-                        code = error.errorCodeName,
-                        message = error.message,
-                        stack = error.stackTraceToString(),
-                        positionSec = positionMs / 1000L,
-                    )
-                }
-                when (recovery) {
-                    // ExoPlayer keeps the playhead through an error: prepare()
-                    // loads again from there.
-                    Recovery.RetryInPlace -> player.prepare()
-                    // The ViewModel is rebuilding the player at the position.
-                    is Recovery.StepDown, is Recovery.Reload, Recovery.SignAnew -> Unit
-                    Recovery.GiveUp, Recovery.Wait -> {
-                        // Pull HTTP status + failing URL off the cause when the
-                        // root error is an HLS segment fetch failure. Mirrors the
-                        // hls_fatal beacon in chino-web so a chino-stream 502 spike
-                        // surfaces as a correlated client-side burst.
-                        viewModel.reportPlaybackError(
-                            code = error.errorCodeName,
-                            message = error.message,
-                            type = error.cause?.javaClass?.simpleName,
-                            httpStatus = httpCause?.responseCode,
-                            failedUrl = httpCause?.dataSpec?.uri?.toString(),
-                        )
-                    }
-                }
+                // (PlayerViewModel.onPlayerError, PlaybackRecovery): an
+                // on-the-fly title drops a rung of its ladder — chino-stream's
+                // high rung is often the only one still warming when
+                // medium/low have been cached for hours — and a packaged one
+                // is tried again where it stands, then rebuilt at its
+                // quality. A 401 is the stream token, which the play
+                // outlived: signed anew and rebuilt where it stands, at its
+                // quality, paused where it was paused. A master's 404 is
+                // given up at once. The error UI only once that is spent.
+                // Position and playWhenReady are read here on the player's
+                // looper. ExoPlayer keeps the playhead through an error:
+                // prepare() loads again from there.
+                if (viewModel.onPlayerError(error, player.currentPosition, player.playWhenReady)) player.prepare()
             }
         }
         player.addListener(listener)
