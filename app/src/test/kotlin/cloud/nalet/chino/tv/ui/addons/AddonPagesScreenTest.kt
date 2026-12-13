@@ -1,6 +1,7 @@
 package cloud.nalet.chino.tv.ui.addons
 
 import cloud.nalet.chino.tv.ui.frame.FrameNav
+import cloud.nalet.chino.tv.ui.frame.quietNav
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -173,14 +174,14 @@ class AddonPagesScreenTest {
                         when {
                             at == "more" -> holder.SaveableStateProvider("more") {
                                 MoreScreen(
-                                    FrameNav(),
+                                    quietNav(),
                                     activeAccount = null,
                                     onOpen = { c -> stack += page(c) },
                                     onGone = { backs++ },
                                 )
                             }
                             at is Leads.Page -> holder.SaveableStateProvider("${stack.lastIndex} ${at.route}") {
-                                AddonPageScreen(at.route, FrameNav(), activeAccount = null, onBack = { if (backLingers) backs++ else back() })
+                                AddonPageScreen(at.route, quietNav(), activeAccount = null, onBack = { if (backLingers) backs++ else back() })
                             }
                             else -> Text("what the card opened", modifier = Modifier.focusable())
                         }
@@ -272,7 +273,7 @@ class AddonPagesScreenTest {
         compose.setContent {
             CompositionLocalProvider(LocalAddonReads provides reads, LocalAddonMore provides (if (opens) openMore else null)) {
                 ChinoTvTheme {
-                    TvFrame(current = if (active) RailItem.More else RailItem.Home, nav = FrameNav(), activeAccount = null, held = rememberHeldFocus()) {}
+                    TvFrame(current = if (active) RailItem.More else RailItem.Home, nav = quietNav(), activeAccount = null, held = rememberHeldFocus()) {}
                 }
             }
         }

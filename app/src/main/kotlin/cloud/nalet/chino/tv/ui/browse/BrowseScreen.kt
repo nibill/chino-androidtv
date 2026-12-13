@@ -128,7 +128,7 @@ fun BrowseScreen(
             pageFocus = firstChip,
             loading = state is BrowseUiState.Loading,
             shows = state::class,
-            restore = back::restore,
+            back = back,
             // Closing it gives the focus back to the card that opened it, or
             // the one beside it where a pick took it away, else the first
             // chip - never the rail.

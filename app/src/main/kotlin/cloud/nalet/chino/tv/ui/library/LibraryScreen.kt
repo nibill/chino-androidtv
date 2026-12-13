@@ -267,7 +267,7 @@ private fun HomeFrame(
         pageFocus = heroPlayFocus,
         loading = loading,
         shows = shows,
-        restore = back::restore,
+        back = back,
         // Card-actions overlay — a single instance hosted above the whole
         // page so its scrim dims the rail and the shelves. Opened by hold-OK
         // on any card (Home rails or CW shelf); BACK / scrim tap closes it,

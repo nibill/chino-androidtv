@@ -203,7 +203,7 @@ fun SettingsScreen(
             activeAccount = activeAccount,
             held = held,
             pageFocus = order.first,
-            restore = back::restore,
+            back = back,
             railEntry = railEntry,
             overlay = {
                 when (languageMenu) {

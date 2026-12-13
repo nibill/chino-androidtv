@@ -413,13 +413,13 @@ class FramedScreensTest {
 
     @Test
     fun `2_C7 19_5_5 more - its first page has the focus, more is current`() {
-        show { MoreScreen(FrameNav(noticesBell = bell), activeAccount = alex, onOpen = {}, onGone = {}) }
+        show { MoreScreen(quietNav(noticesBell = bell), activeAccount = alex, onOpen = {}, onGone = {}) }
         framed("more", "more")
     }
 
     @Test
     fun `2_C7 19_5_5 an addon's page - its first card has the focus, more is current`() {
-        show { AddonPageScreen(AddonRoute("requests", "discover"), FrameNav(noticesBell = bell), activeAccount = alex, onBack = {}) }
+        show { AddonPageScreen(AddonRoute("requests", "discover"), quietNav(noticesBell = bell), activeAccount = alex, onBack = {}) }
         framed("addon_page", "more")
     }
 

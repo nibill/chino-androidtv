@@ -13,6 +13,7 @@ import cloud.nalet.chino.tv.ui.addons.morePagesOffered
 import cloud.nalet.chino.tv.ui.notices.NoticesBell
 import cloud.nalet.chino.tv.ui.notices.railBell
 import cloud.nalet.chino.tv.ui.theme.HeldFocus
+import cloud.nalet.chino.tv.ui.theme.ReturnFocus
 import cloud.nalet.chino.tv.ui.theme.holdsFocus
 
 /*
@@ -30,14 +31,16 @@ import cloud.nalet.chino.tv.ui.theme.holdsFocus
  *  foot. */
 enum class RailItem { Avatar, Search, Home, Movies, Shows, Watchlist, Zap, More, Notifications, Settings }
 
-/** Where the rail's items lead. */
+/** Where the rail's items lead. Each view and settings is given, so that no
+ *  item of a screen's rail leads nowhere: on its own item a screen gives
+ *  what OK there does. */
 class FrameNav(
-    val onHome: () -> Unit = {},
-    val onMovies: () -> Unit = {},
-    val onSeries: () -> Unit = {},
-    val onWatchlist: () -> Unit = {},
-    val onZap: () -> Unit = {},
-    val onSettings: () -> Unit = {},
+    val onHome: () -> Unit,
+    val onMovies: () -> Unit,
+    val onSeries: () -> Unit,
+    val onWatchlist: () -> Unit,
+    val onZap: () -> Unit,
+    val onSettings: () -> Unit,
     val onSearch: () -> Unit = {},
     val onAccountClick: () -> Unit = {},
     val noticesBell: NoticesBell? = null,
@@ -58,10 +61,15 @@ class FrameNav(
  * page [shows] changes - its loading, an error, its content: while it is
  * [loading], to the rail, which opens - there is nothing else to take it -
  * and once it is drawn, to what opened a screen it comes back from
- * ([restore]), else to [pageFocus], else to the page's first item; each
+ * ([back]), else to [pageFocus], else to the page's first item; each
  * only while the person hasn't moved the focus meanwhile. Where the page
  * has nothing to take it, the rail keeps it. [pageFocus] is also where OK on the current item
- * starts the view over.
+ * starts the view over. While a layer of the overlay has the focus, the
+ * frame gives it nowhere else.
+ *
+ * Who's watching, opened by the avatar, comes back to the item of [back]
+ * the rail was opened from, the rail closed, as from what that item opened
+ * itself.
  */
 @Composable
 fun TvFrame(
@@ -74,7 +82,7 @@ fun TvFrame(
     pageFocus: FocusRequester? = null,
     loading: Boolean = false,
     shows: Any? = null,
-    restore: (suspend () -> Boolean)? = null,
+    back: ReturnFocus? = null,
     givesFocus: Boolean = true,
     railEntry: FocusRequester = remember { FocusRequester() },
     overlay: @Composable BoxScope.() -> Unit = {},
@@ -84,11 +92,13 @@ fun TvFrame(
     val notices = nav.noticesBell
     val bell = if (notices != null && activeAccount != null) railBell(notices, activeAccount) else null
     val page = remember { FocusRequester() }
+    val layer = remember { FrameLayer() }
     if (givesFocus) {
         LaunchedEffect(loading, shows) {
+            if (layer.held) return@LaunchedEffect
             if (loading) {
                 held.give(railFocus)
-            } else if (restore?.invoke() != true && (pageFocus == null || !held.give(pageFocus))) {
+            } else if (back?.restore() != true && (pageFocus == null || !held.give(pageFocus))) {
                 held.give(page)
             }
         }
@@ -100,7 +110,10 @@ fun TvFrame(
         moreShown = onMore != null && morePagesOffered(),
         onItem = { item ->
             when (item) {
-                RailItem.Avatar -> nav.onAccountClick()
+                RailItem.Avatar -> {
+                    back?.opensFromRail()
+                    nav.onAccountClick()
+                }
                 RailItem.Search -> nav.onSearch()
                 RailItem.Home -> nav.onHome()
                 RailItem.Movies -> nav.onMovies()
@@ -117,6 +130,8 @@ fun TvFrame(
         pageFirst = pageFocus,
         page = page,
         railEntry = railEntry,
+        layer = layer,
+        onLeftFromPage = { back?.leavesPage() },
         overlay = overlay,
         content = content,
     )

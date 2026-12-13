@@ -44,7 +44,9 @@ import org.robolectric.annotation.Config
  * home, by keys alone, in the app's own navigation on a server of the
  * test's: search, the notifications, settings, who's watching, more and an
  * addon's page. Who's watching opens over the screen it was opened from,
- * and Back returns there.
+ * and Back returns there, the rail closed and the focus where it was before
+ * the rail opened. Settings on the rail of the account page goes back to
+ * the settings under it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w960dp-h540dp-xhdpi")
@@ -54,6 +56,7 @@ class ReachFromHomeTest {
     private val ctx = ApplicationProvider.getApplicationContext<Context>()
 
     private val titles = (1..8).joinToString(",") { """{"id":"m$it","title":"Harbour Light $it","type":"movie","year":${2000 + it}}""" }
+    private val shows = (1..8).joinToString(",") { """{"id":"s$it","title":"Paper Station $it","type":"series","year":${2000 + it}}""" }
 
     private val server = LocalServer { method, path ->
         when {
@@ -64,9 +67,12 @@ class ReachFromHomeTest {
                 """{"notices":[{"id":"00000001-0000-4000-8000-000000000001","addon":"sample","addonTitle":"Sample addon",""" +
                 """"addonIcon":"puzzle","title":"A new title in the library","body":"","link":"","itemId":"",""" +
                 """"createdAt":"2026-12-10T22:56:08Z","readAt":null}],"unread":1,"available":true}"""
+            path.startsWith("/api/v1/items?") && "type=series" in path -> 200 to """{"items":[$shows]}"""
             path.startsWith("/api/v1/items?") -> 200 to """{"items":[$titles]}"""
             path.startsWith("/api/v1/items/m") && "/" !in path.removePrefix("/api/v1/items/") -> 200 to
                 """{"id":"m1","title":"Harbour Light 1","type":"movie","year":2001}"""
+            path.startsWith("/api/v1/items/s") && "/" !in path.removePrefix("/api/v1/items/") -> 200 to
+                """{"id":"s1","title":"Paper Station 1","type":"series","year":2001}"""
             path.startsWith("/api/v1/genres") -> 200 to """{"genres":[]}"""
             path.startsWith("/api/v1/me/continue-watching") -> 200 to """{"items":[]}"""
             path.startsWith("/api/v1/me/stream-token") -> 200 to """{"stream_token":"st"}"""
@@ -134,6 +140,12 @@ class ReachFromHomeTest {
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
             ?: node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
     }
+
+    private fun railOpen(): Boolean = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        .fetchSemanticsNode().boundsInRoot.width > 300f
+
+    /** What has the focus, by its words and where it is on the screen. */
+    private fun focusedAt(): Pair<String?, Float> = focused() to (focusedNodes().singleOrNull()?.boundsInRoot?.top ?: -1f)
 
     /** The rail's item marked current. */
     private fun current(): List<String> = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "current page"))
@@ -231,5 +243,71 @@ class ReachFromHomeTest {
         press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
         until("the addon's page") { compose.onAllNodes(hasText("new open films")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("more"), current())
+    }
+
+    /** Who's watching from the open rail, at its top [ups] Up from where it
+     *  opened, then Back. */
+    private fun whoIsWatchingAndBack(ups: Int) {
+        press(NativeKeyEvent.KEYCODE_DPAD_UP, ups)
+        assertEquals("Alex Urban", focused())
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        until("who's watching") { compose.onAllNodes(hasText("who's watching?")).fetchSemanticsNodes().isNotEmpty() }
+        press(NativeKeyEvent.KEYCODE_BACK)
+    }
+
+    @Test
+    fun `2_C7 Q8 who's watching opened from home returns to the card the rail was opened from, the rail closed`() {
+        app()
+        // Down off the hero onto the first shelf, then the next shelf.
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        val firstShelf = focusedAt()
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        val card = focusedAt()
+        assertTrue("a card on the next shelf: $card under $firstShelf", card.first!!.contains("Paper Station") && firstShelf.first!!.contains("Harbour Light"))
+        press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals("home", focused())
+        whoIsWatchingAndBack(ups = 2)
+        until("home again") { focused() != null && current() == listOf("home") }
+        assertEquals("on the card the rail was opened from", card, focusedAt())
+        assertFalse("the rail closed", railOpen())
+    }
+
+    @Test
+    fun `2_C7 Q8 who's watching opened from movies returns to the card the rail was opened from, the rail closed`() {
+        app()
+        open("movies", downs = 1)
+        until("movies") { current() == listOf("movies") && focused() == "all genres" }
+        // Down onto the cards, then their second row.
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        val firstRow = focusedAt()
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        val card = focusedAt()
+        assertTrue("a card on the second row: $card under $firstRow", card.first!!.contains("Harbour Light") && card.second > firstRow.second)
+        press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals("movies", focused())
+        whoIsWatchingAndBack(ups = 3)
+        until("movies again") { focused() != null && current() == listOf("movies") }
+        assertEquals("on the card the rail was opened from", card, focusedAt())
+        assertFalse("the rail closed", railOpen())
+    }
+
+    @Test
+    fun `2_C7 settings on the account page's rail goes back to the settings under it, one settings on the stack`() {
+        app()
+        until("more on the rail") { compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("more"))).fetchSemanticsNodes().isNotEmpty() }
+        open("settings", downs = 7)
+        until("settings") { current() == listOf("settings") && focused() != null }
+        var steps = 0
+        while (focused() != "see your account" && steps++ < 12) press(NativeKeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("see your account", focused())
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        until("the account page") { compose.onAllNodes(hasText("Auto-skip intros & recaps")).fetchSemanticsNodes().isEmpty() && current() == listOf("settings") && focused() != null }
+        press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals("settings", focused())
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        until("settings again") { compose.onAllNodes(hasText("Auto-skip intros & recaps")).fetchSemanticsNodes().isNotEmpty() && focused() != null }
+        assertEquals("back on the button that opened the account page", "see your account", focused())
+        press(NativeKeyEvent.KEYCODE_BACK)
+        until("home: no second settings, no account page between") { current() == listOf("home") && focused() != null }
     }
 }

@@ -80,6 +80,13 @@ class RailFocusTest {
      *  there; without one, Back leaves the app. */
     private var behind by mutableStateOf(true)
 
+    /** A layer up over the frame: a dialog of two buttons, its first with the
+     *  focus - where it [takesFocus]; its Back closes it, the focus back on
+     *  the page's first card. */
+    private var layerUp by mutableStateOf(false)
+    private var takesFocus = true
+    private var layerBacks = 0
+
     /** The frame and its fake page. The screen gives its first card the
      *  focus once it is drawn, or holds it on the rail until then - only
      *  while the person hasn't moved it. */
@@ -98,6 +105,29 @@ class RailFocusTest {
                     modifier = Modifier.background(ChinoSurface).holdsFocus(held),
                     railFocus = railHold,
                     pageFirst = first,
+                    overlay = {
+                        if (layerUp) {
+                            val button = androidx.compose.runtime.remember { FocusRequester() }
+                            BackHandler {
+                                layerBacks++
+                                layerUp = false
+                                first.requestFocus()
+                            }
+                            LaunchedEffect(Unit) { if (takesFocus) button.requestFocus() }
+                            Row(modifier = Modifier.padding(start = tvDp(600f), top = tvDp(400f))) {
+                                for (name in listOf("layer one", "layer two")) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(tvDp(120f), tvDp(80f))
+                                            .then(if (name == "layer one") Modifier.focusRequester(button) else Modifier)
+                                            .background(ChinoSurfaceHi)
+                                            .clickable {}
+                                            .semantics { contentDescription = name },
+                                    )
+                                }
+                            }
+                        }
+                    },
                 ) {
                     if (this@RailFocusTest.loaded) {
                         // The cards beside the rail's middle, so the rail
@@ -308,6 +338,62 @@ class RailFocusTest {
     }
 
     @Test
+    fun `2_C7 a layer with the focus - no arrow leaves it, the rail stays closed, Back is the layer's`() {
+        show()
+        press(NativeKeyEvent.KEYCODE_DPAD_RIGHT)
+        layerUp = true
+        settle()
+        assertFocus("layer one")
+        for (code in listOf(NativeKeyEvent.KEYCODE_DPAD_LEFT, NativeKeyEvent.KEYCODE_DPAD_UP, NativeKeyEvent.KEYCODE_DPAD_DOWN)) {
+            press(code)
+            assertFocus("layer one")
+        }
+        press(NativeKeyEvent.KEYCODE_DPAD_RIGHT)
+        assertFocus("layer two")
+        press(NativeKeyEvent.KEYCODE_DPAD_RIGHT)
+        assertFocus("layer two")
+        // A held Left: its repeats neither.
+        hold(NativeKeyEvent.KEYCODE_DPAD_LEFT, repeats = 3)
+        assertFocus("layer one")
+        assertEquals("the rail stays closed", 208f, panelWidth(), 1f)
+        press(NativeKeyEvent.KEYCODE_BACK)
+        assertEquals("Back is the layer's", 1, layerBacks)
+        assertEquals(0, screenBacks)
+        assertFocus("row 0 card 0")
+    }
+
+    @Test
+    fun `2_C7 a screen asking the rail for the focus while a layer has it - the focus stays in the layer, the rail closed`() {
+        show()
+        layerUp = true
+        settle()
+        assertFocus("layer one")
+        compose.runOnUiThread { railHold.requestFocus() }
+        settle()
+        check()
+        assertFocus("layer one")
+        assertEquals(208f, panelWidth(), 1f)
+    }
+
+    @Test
+    fun `2_C7 a layer that comes up while the rail has the focus - Back is the layer's, never the page's under it`() {
+        show()
+        press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
+        assertFocus("movies")
+        // A layer that takes no focus itself.
+        takesFocus = false
+        layerUp = true
+        settle()
+        assertFocus("movies")
+        press(NativeKeyEvent.KEYCODE_BACK)
+        assertEquals("the layer's Back, once", 1, layerBacks)
+        assertEquals("not the screen's", 0, screenBacks)
+        assertEquals("the layer closed", false, layerUp)
+        assertFocus("row 0 card 0")
+        assertEquals(208f, panelWidth(), 1f)
+    }
+
+    @Test
     fun `2_C7 after Right or Back closed the rail its held repeats do nothing`() {
         show()
         press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
@@ -487,7 +573,7 @@ class RailFocusTest {
 
     @Test
     fun `2_C7 TvFrame draws this rail, gives the page its first focus, and its items lead where the screen says`() {
-        val nav = FrameNav(onWatchlist = { opened += RailItem.Watchlist })
+        val nav = quietNav(onWatchlist = { opened += RailItem.Watchlist })
         compose.setContent {
             ChinoTvTheme {
                 Remote()

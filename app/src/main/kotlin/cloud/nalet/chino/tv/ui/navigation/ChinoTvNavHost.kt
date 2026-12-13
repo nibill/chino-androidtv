@@ -624,7 +624,14 @@ fun ChinoTvNavHost(container: AppContainer) {
                     onMoviesNav = { navController.navigate(Routes.MOVIES) },
                     onSeriesNav = { navController.navigate(Routes.SERIES) },
                     onSearch = { navController.navigate(Routes.SEARCH) },
-                    onSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                    // Settings is the account page's current item: OK on it
+                    // goes back to the settings page under it, never a
+                    // second settings on top.
+                    onSettings = {
+                        if (!navController.popBackStack(Routes.SETTINGS, inclusive = false)) {
+                            navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
+                        }
+                    },
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
                     onAccountClick = { navController.navigate(Routes.PICKER) },

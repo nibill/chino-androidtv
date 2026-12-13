@@ -48,6 +48,11 @@ import cloud.nalet.chino.tv.ui.theme.tvDp
  *   it does nothing. The app is never left from an open rail.
  * - An item that goes while it has the focus hands it to the next item
  *   below it, else the one above, and the rail stays open.
+ * - While a layer over the screen - a dialog, a menu, a panel - has the
+ *   focus, no arrow leaves it: the rail cannot be entered and no arrow
+ *   comes onto the page under it. Back is the layer's - also for a layer
+ *   that came up while the rail had the focus: Back puts the focus in it
+ *   and is the layer's.
  */
 
 /** Where the page starts: 28 dp right of the closed rail. */
@@ -84,6 +89,14 @@ private class RailKeys {
     var handOff: RailItem? = null
 }
 
+/** Whether a layer of the frame's overlay - a dialog, a menu, a panel - has
+ *  the focus, as last told: while it has, the frame gives the focus nowhere
+ *  else. */
+internal class FrameLayer {
+    var held = false
+        internal set
+}
+
 /**
  * The frame with the new rail: the page beside it in [content], the rail
  * over the page's left edge, and the rail's focus. [current] is the
@@ -98,7 +111,9 @@ private class RailKeys {
  * over the page and the rail: a dialog, the card's menu. [railEntry] is the
  * rail's way in for a page control whose Left is set to it: that Left opens
  * the rail as a fresh Left from the page's edge does, a held Left's repeat
- * not.
+ * not. [layer] tells whether a layer of the overlay has the focus;
+ * [onLeftFromPage] hears each fresh Left on the page, before the focus
+ * moves with it.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -113,12 +128,15 @@ internal fun RailFrame(
     pageFirst: FocusRequester? = null,
     page: FocusRequester = remember { FocusRequester() },
     railEntry: FocusRequester = remember { FocusRequester() },
+    layer: FrameLayer = remember { FrameLayer() },
+    onLeftFromPage: () -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val keys = remember { RailKeys() }
     val requesters = remember { RailItem.entries.associateWith { FocusRequester() } }
     var open by remember { mutableStateOf(false) }
+    val layerFocus = remember { FocusRequester() }
     // What Back does on this screen: something in the app takes it, or it
     // leaves the app.
     val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -178,6 +196,7 @@ internal fun RailFrame(
                     // Back to come back to.
                     if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && e.nativeKeyEvent.repeatCount == 0) {
                         page.saveFocusedChild()
+                        onLeftFromPage()
                     }
                     false
                 },
@@ -206,6 +225,9 @@ internal fun RailFrame(
                     // (Enter) puts it there.
                     enter = { dir ->
                         when {
+                            // Under a layer with the focus, the rail is out
+                            // of reach.
+                            layer.held -> FocusRequester.Cancel
                             dir == FocusDirection.Left && keys.freshLeft -> {
                                 keys.cameByLeft = true
                                 requesters.getValue(landing)
@@ -236,10 +258,14 @@ internal fun RailFrame(
                         // the page has nothing to take the focus yet, the
                         // rail can't close: Back is the screen's then -
                         // unless it would leave the app (nothing in the app
-                        // takes it), where it does nothing.
+                        // takes it), where it does nothing. Where a layer
+                        // came up while the rail had the focus, Back is the
+                        // layer's: the focus goes into the layer before
+                        // close() could move it to the page under it.
                         Key.Back -> {
-                            close()
-                            if (keys.railFocused && back?.hasEnabledCallbacks() == true) {
+                            runCatching { layerFocus.requestFocus() }
+                            if (!layer.held) close()
+                            if ((layer.held || keys.railFocused) && back?.hasEnabledCallbacks() == true) {
                                 false
                             } else {
                                 keys.dropUntilUp = e.key
@@ -256,7 +282,23 @@ internal fun RailFrame(
                     .onFocusChanged { if (it.isFocused) keys.focusedItem = item }
             },
         )
-        overlay()
+        // The layers: while one has the focus no arrow leaves it - into the
+        // rail or onto the page under it. A focus the screen asks for on the
+        // page - the opener, as the layer goes - goes there (Compose asks
+        // with Enter or Exit); the rail takes none (its enter).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onFocusChanged { layer.held = it.hasFocus }
+                .focusRequester(layerFocus)
+                .focusProperties {
+                    exit = { dir ->
+                        if (dir == FocusDirection.Enter || dir == FocusDirection.Exit) FocusRequester.Default else FocusRequester.Cancel
+                    }
+                }
+                .focusGroup(),
+            content = overlay,
+        )
     }
 }
 

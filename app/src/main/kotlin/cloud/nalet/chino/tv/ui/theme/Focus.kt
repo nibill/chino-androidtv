@@ -559,6 +559,23 @@ class ReturnFocus internal constructor(private val opened: MutableState<String?>
         lastFocused = key
     }
 
+    // The item a fresh Left left the page from: where the rail was opened
+    // from, when it was.
+    private var railFrom: String? = null
+
+    /** A fresh Left leaves the page, perhaps into the rail: which of the
+     *  items had the focus as it went - none where it was on another. */
+    fun leavesPage() {
+        railFrom = items.entries.firstOrNull { it.value.hasFocusNow() }?.key
+    }
+
+    /** The rail opens something over the screen - who's watching: the focus
+     *  comes back to the item the rail was opened from, as from what an item
+     *  opened itself ([opens]). */
+    fun opensFromRail() {
+        railFrom?.let(::opens)
+    }
+
     /** The screen comes back from what one of its items opened, the focus
      *  not given back to it yet ([restore]). */
     val pending: Boolean get() = opened.value != null
@@ -642,6 +659,13 @@ suspend fun requestSoon(target: FocusRequester, frames: Int = 4): Boolean {
 fun FocusRequester.takesFocus(): Boolean = runCatching {
     requestFocus()
     // Only the item that has the focus can hold it.
+    captureFocus().also { if (it) freeFocus() }
+}.getOrDefault(false)
+
+/** Whether the item of this requester has the focus now, without asking for
+ *  it: only the item that has the focus can hold it, and it is let go at
+ *  once. False for a requester on nothing. */
+internal fun FocusRequester.hasFocusNow(): Boolean = runCatching {
     captureFocus().also { if (it) freeFocus() }
 }.getOrDefault(false)
 
