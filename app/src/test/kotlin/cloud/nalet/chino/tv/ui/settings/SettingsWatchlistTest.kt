@@ -491,6 +491,8 @@ class SettingsWatchlistTest {
         show()
         holdSaves = true
         press(kindsSwitch())
+        // The save goes out off the main thread.
+        waitFor { saves.isNotEmpty() }
         assertEquals(listOf("parent" to false), saves.toList())
         leave()
         assertTrue(!exists("Separate movies and shows"))
