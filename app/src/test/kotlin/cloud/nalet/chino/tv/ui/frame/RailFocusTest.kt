@@ -80,9 +80,10 @@ class RailFocusTest {
      *  there; without one, Back leaves the app. */
     private var behind by mutableStateOf(true)
 
-    /** A layer up over the frame: a dialog of two buttons, its first with the
-     *  focus - where it [takesFocus]; its Back closes it, the focus back on
-     *  the page's first card. */
+    /** A layer up over the frame: two buttons one above the other at the
+     *  screen's left, over the rail, so the page lies right of them and the
+     *  rail left - its first with the focus where it [takesFocus]; its Back
+     *  closes it, the focus back on the page's first card. */
     private var layerUp by mutableStateOf(false)
     private var takesFocus = true
     private var layerBacks = 0
@@ -114,7 +115,7 @@ class RailFocusTest {
                                 first.requestFocus()
                             }
                             LaunchedEffect(Unit) { if (takesFocus) button.requestFocus() }
-                            Row(modifier = Modifier.padding(start = tvDp(600f), top = tvDp(400f))) {
+                            Column(modifier = Modifier.padding(start = tvDp(8f), top = tvDp(400f))) {
                                 for (name in listOf("layer one", "layer two")) {
                                     Box(
                                         modifier = Modifier
@@ -344,16 +345,20 @@ class RailFocusTest {
         layerUp = true
         settle()
         assertFocus("layer one")
-        for (code in listOf(NativeKeyEvent.KEYCODE_DPAD_LEFT, NativeKeyEvent.KEYCODE_DPAD_UP, NativeKeyEvent.KEYCODE_DPAD_DOWN)) {
+        for (code in listOf(NativeKeyEvent.KEYCODE_DPAD_LEFT, NativeKeyEvent.KEYCODE_DPAD_UP, NativeKeyEvent.KEYCODE_DPAD_RIGHT)) {
             press(code)
             assertFocus("layer one")
         }
-        press(NativeKeyEvent.KEYCODE_DPAD_RIGHT)
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
         assertFocus("layer two")
-        press(NativeKeyEvent.KEYCODE_DPAD_RIGHT)
-        assertFocus("layer two")
+        for (code in listOf(NativeKeyEvent.KEYCODE_DPAD_DOWN, NativeKeyEvent.KEYCODE_DPAD_RIGHT)) {
+            press(code)
+            assertFocus("layer two")
+        }
         // A held Left: its repeats neither.
         hold(NativeKeyEvent.KEYCODE_DPAD_LEFT, repeats = 3)
+        assertFocus("layer two")
+        press(NativeKeyEvent.KEYCODE_DPAD_UP)
         assertFocus("layer one")
         assertEquals("the rail stays closed", 208f, panelWidth(), 1f)
         press(NativeKeyEvent.KEYCODE_BACK)

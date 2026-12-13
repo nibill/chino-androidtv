@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -177,6 +178,13 @@ class FrameArrivalTest {
             ?: "?"
     }
 
+    /** All that the focused thing says: its descriptions and its texts. */
+    private fun words(): String {
+        val node = focusedNodes().single()
+        return (node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ")
+    }
+
     private fun railOpen(): Boolean = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
         .fetchSemanticsNode().boundsInRoot.width > 300f
 
@@ -273,30 +281,111 @@ class FrameArrivalTest {
 
     // ── O2: a focus moved inside a layer is the screen's ─────────────────
 
+    /** OK held, as a remote holds it: its press, repeats, its release. */
+    private fun holdOk() {
+        val code = NativeKeyEvent.KEYCODE_DPAD_CENTER
+        compose.runOnUiThread { compose.activity.dispatchKeyEvent(NativeKeyEvent(0L, 0L, NativeKeyEvent.ACTION_DOWN, code, 0)) }
+        settle()
+        for (r in 1..5) {
+            compose.runOnUiThread { compose.activity.dispatchKeyEvent(NativeKeyEvent(0L, 0L, NativeKeyEvent.ACTION_DOWN, code, r)) }
+            settle()
+        }
+        compose.runOnUiThread { compose.activity.dispatchKeyEvent(NativeKeyEvent(0L, 0L, NativeKeyEvent.ACTION_UP, code, 0)) }
+        settle()
+    }
+
+    /**
+     * Home in a route of its own, back from a card's title on that card -
+     * no arrow pressed on it since - and the card's menu opened by a held
+     * OK: what has the focus in the menu.
+     */
+    private fun cardMenuBackFromATitle(vm: LibraryViewModel): String {
+        show {
+            val nav = rememberNavController()
+            NavHost(nav, startDestination = "home") {
+                composable("home") { LibraryScreen(viewModel = vm, onItemSelected = { nav.navigate("title") }, onZap = {}, activeAccount = alex) }
+                composable("title") { StandIn("the title's page") }
+            }
+        }
+        drawn { vm.state.value is LibraryUiState.Ready && focusedNodes().size == 1 }
+        assertEquals("play", focused())
+        // Down past the hero's buttons onto the first shelf.
+        var downs = 0
+        while (!words().contains("Harbour Light") && downs++ < 4) press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        val card = words()
+        assertTrue("a card: $card", card.contains("Harbour Light"))
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        drawn { focusedNodes().size == 1 && focused() == "the title's page" }
+        press(NativeKeyEvent.KEYCODE_BACK)
+        drawn { focusedNodes().size == 1 && focused() != "the title's page" }
+        assertEquals("back on the card", card, words())
+        holdOk()
+        val inMenu = words()
+        assertNotEquals("the card's menu has the focus", card, inMenu)
+        assertTrue("the card's menu is up", shows("mark as watched"))
+        return inMenu
+    }
+
     @Test
     fun `2_11 a focus moved inside a card's menu stays there while home loads again`() {
         val vm = library()
-        show { LibraryScreen(viewModel = vm, onZap = {}, activeAccount = alex) }
-        drawn { vm.state.value is LibraryUiState.Ready && focusedNodes().size == 1 }
-        assertEquals("play", focused())
-        // The menu of a card the focus was put on, no arrow pressed yet.
-        val card = hasText("Harbour Light 2") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
-        compose.onAllNodes(card)[0].performSemanticsAction(SemanticsActions.RequestFocus)
-        compose.onAllNodes(card)[0].performSemanticsAction(SemanticsActions.OnLongClick)
-        settle()
-        val first = focused()
+        val first = cardMenuBackFromATitle(vm)
         press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
-        val moved = focused()
+        val moved = words()
         assertNotEquals("Down moved in the menu", first, moved)
         // Home loads again: the rail would hold the focus while it loads.
         server.holding = true
         compose.runOnUiThread { vm.refresh() }
         settle()
-        assertEquals("the focus stays in the menu while home loads", moved, focused())
+        assertEquals("the focus stays in the menu while home loads", moved, words())
         assertFalse(railOpen())
         server.release()
         drawn { vm.state.value is LibraryUiState.Ready }
-        assertEquals("and once drawn", moved, focused())
+        assertEquals("and once drawn", moved, words())
+    }
+
+    @Test
+    fun `2_14 a card's menu keeps the focus while home loads again, though no arrow moved it`() {
+        val vm = library()
+        val first = cardMenuBackFromATitle(vm)
+        server.holding = true
+        compose.runOnUiThread { vm.refresh() }
+        settle()
+        assertEquals("the menu keeps the focus while home loads", first, words())
+        server.release()
+        drawn { vm.state.value is LibraryUiState.Ready }
+        assertEquals("drawn again, the menu keeps the focus", first, words())
+        assertFalse(railOpen())
+    }
+
+    @Test
+    fun `2_14 the new-list dialog keeps the focus while the watchlist loads again`() {
+        val vm = WatchlistViewModel(
+            api = server.api, streamTokens = tokens(), userFlags = flags(), telemetry = telemetry(),
+            baseUrl = "https://media.test/api",
+            listsByKind = ListsByKind(ServerFeatures(kept = false, keep = {}) { ServerConfigResponse.Features(watchlistKinds = false) }, accountSettings()),
+        )
+        show {
+            WatchlistScreen(
+                viewModel = vm, onItemSelected = {}, onHomeNav = {}, onMoviesNav = {}, onSeriesNav = {}, onSearch = {},
+                onSettings = {}, onWatchlist = {}, onAccountClick = {}, onZapNav = {}, activeAccount = alex,
+            )
+        }
+        drawn { vm.state.value is WatchlistUiState.Ready && focusedNodes().size == 1 }
+        val button = hasText("new list") and hasClickAction()
+        compose.onNode(button).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNode(button).performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        val field = SemanticsMatcher.keyIsDefined(SemanticsActions.SetText)
+        compose.onNode(field).assertIsFocused()
+        server.holding = true
+        compose.runOnUiThread { vm.refresh() }
+        settle()
+        compose.onNode(field).assertIsFocused()
+        server.release()
+        drawn { vm.state.value is WatchlistUiState.Ready }
+        compose.onNode(field).assertIsFocused()
+        assertFalse(railOpen())
     }
 
     // ── the notices: N1, N2; the bell: B3 ────────────────────────────────
