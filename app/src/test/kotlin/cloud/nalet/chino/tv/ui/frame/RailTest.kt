@@ -22,6 +22,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performKeyPress
+import androidx.compose.ui.input.key.KeyEvent
+import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.ui.test.pressKey
 import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
@@ -301,6 +304,24 @@ class RailTest {
     }
 
     @Test
+    fun `2_C7 a held OK calls the item once`() {
+        fun hold(code: Int) {
+            compose.onRoot().performKeyPress(KeyEvent(NativeKeyEvent(0L, 0L, NativeKeyEvent.ACTION_DOWN, code, 0)))
+            for (r in 1..5) compose.onRoot().performKeyPress(KeyEvent(NativeKeyEvent(0L, 0L, NativeKeyEvent.ACTION_DOWN, code, r)))
+            compose.onRoot().performKeyPress(KeyEvent(NativeKeyEvent(0L, 0L, NativeKeyEvent.ACTION_UP, code, 0)))
+            compose.waitForIdle()
+        }
+        show(current = RailItem.Movies, open = true, focused = RailItem.Watchlist)
+        hold(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(RailItem.Watchlist), pressed)
+        hold(NativeKeyEvent.KEYCODE_ENTER)
+        assertEquals(listOf(RailItem.Watchlist, RailItem.Watchlist), pressed)
+        show(current = RailItem.Movies, open = true, focused = RailItem.Avatar)
+        hold(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf(RailItem.Watchlist, RailItem.Watchlist, RailItem.Avatar), pressed)
+    }
+
+    @Test
     fun `2_C7 the items keep their order, more and the bell at the foot over settings`() {
         show(more = true, open = true)
         assertEquals(
@@ -323,7 +344,9 @@ class RailTest {
         val badges = listOf(100, 120, 1000).map { n ->
             show(bell = RailBell(n), open = true)
             assertEquals(listOf("notifications, $n unread"), names().filter { it.startsWith("notifications") })
-            picture().inside(cell("notifications, $n unread"))
+            val drawn = picture()
+            assertTrue("$n unread: a badge", drawn.inside(badgeCorner(cell("notifications, $n unread"))).any { close(it, ChinoAccent) })
+            drawn.inside(cell("notifications, $n unread"))
         }
         assertTrue("100 and 120 unread draw the same badge", badges[0] == badges[1])
         assertTrue("100 and 1000 unread draw the same badge", badges[0] == badges[2])

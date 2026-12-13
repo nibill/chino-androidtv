@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import cloud.nalet.chino.tv.ui.addons.LocalAddonMore
+import cloud.nalet.chino.tv.ui.addons.morePagesOffered
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import cloud.nalet.chino.tv.data.auth.Account
@@ -52,6 +54,9 @@ class FrameNav(
  * Until 2.C7: the top bar over the content, with the search field
  * ([searchFocus], DOWN from it to [searchDownTarget]) or the search screen's
  * own field ([searchSlot]), the bell and [activeAccount]'s avatar.
+ *
+ * With [LocalTvRail] on, the new rail and its focus ([RailFrame]) in their
+ * place, [pageFocus] the screen's first focus.
  */
 @Composable
 fun TvFrame(
@@ -63,8 +68,38 @@ fun TvFrame(
     searchFocus: FocusRequester? = null,
     searchDownTarget: FocusRequester? = null,
     searchSlot: (@Composable () -> Unit)? = null,
+    pageFocus: FocusRequester? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalTvRail.current) {
+        val onMore = LocalAddonMore.current
+        RailFrame(
+            current = current,
+            account = activeAccount,
+            // The bell's count comes with the switch to the new rail.
+            bell = null,
+            moreShown = onMore != null && morePagesOffered(),
+            onItem = { item ->
+                when (item) {
+                    RailItem.Avatar -> nav.onAccountClick()
+                    RailItem.Search -> nav.onSearch()
+                    RailItem.Home -> nav.onHome()
+                    RailItem.Movies -> nav.onMovies()
+                    RailItem.Shows -> nav.onSeries()
+                    RailItem.Watchlist -> nav.onWatchlist()
+                    RailItem.Zap -> nav.onZap()
+                    RailItem.More -> onMore?.invoke()
+                    RailItem.Notifications -> nav.noticesBell?.open?.invoke()
+                    RailItem.Settings -> nav.onSettings()
+                }
+            },
+            modifier = modifier,
+            railFocus = railFocus,
+            pageFirst = pageFocus,
+            content = content,
+        )
+        return
+    }
     Row(modifier = Modifier.fillMaxSize().then(modifier)) {
         TvSideRail(
             // The rail's own words for the screen it is on: a type that is

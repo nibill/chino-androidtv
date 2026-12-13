@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,9 +205,13 @@ fun TvRail(
             )
             Spacer(Modifier.height(AfterAvatar))
             val top = listOf(RailItem.Search, RailItem.Home, RailItem.Movies, RailItem.Shows, RailItem.Watchlist, RailItem.Zap)
+            // Each row keyed by its item: an item that goes takes its own
+            // row, and its focus, with it.
             top.forEachIndexed { i, it ->
-                if (i > 0) Spacer(Modifier.height(Between))
-                RailRow(it, labels.getValue(it), it == current, rowWidth, onClick = { onItem(it) }, modifier = item(it))
+                key(it) {
+                    if (i > 0) Spacer(Modifier.height(Between))
+                    RailRow(it, labels.getValue(it), it == current, rowWidth, onClick = { onItem(it) }, modifier = item(it))
+                }
             }
             Spacer(Modifier.weight(1f))
             val foot = listOfNotNull(
@@ -215,6 +220,7 @@ fun TvRail(
                 RailItem.Settings,
             )
             foot.forEachIndexed { i, it ->
+                key(it) {
                 if (i > 0) Spacer(Modifier.height(Between))
                 RailRow(
                     it,
@@ -225,6 +231,7 @@ fun TvRail(
                     modifier = item(it),
                     unread = if (it == RailItem.Notifications) bell?.unread ?: 0 else 0,
                 )
+                }
             }
         }
     }
@@ -259,16 +266,20 @@ private fun railIcon(item: RailItem): ImageVector = when (item) {
     RailItem.Avatar -> error("the avatar has no icon")
 }
 
-/** OK on a rail item: on the key's press, as a nav item's. */
+/** OK on a rail item: on the key's first press only. A held OK's repeats
+ *  are taken and do nothing, so the item acts once however long it is
+ *  held. */
 private fun Modifier.okOpens(onClick: () -> Unit): Modifier = onKeyEvent { e ->
-    if (e.type == KeyEventType.KeyDown &&
-        (e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ENTER)
-    ) {
-        onClick(); true
+    if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.keyCode in RailOkKeys) {
+        if (e.nativeKeyEvent.repeatCount == 0) onClick()
+        true
     } else {
         false
     }
 }
+
+/** The keys that are OK on the rail: the remote's, and a keyboard's Enter. */
+internal val RailOkKeys = setOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER)
 
 /** A row of the rail: the 40-dp cell with the icon, the name beside it
  *  where the rail is open; the current one with the blue bar, the focused
