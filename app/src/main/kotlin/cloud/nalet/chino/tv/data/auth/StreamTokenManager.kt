@@ -25,14 +25,21 @@ import java.time.Instant
  * one chosen and left again, could otherwise label its token with the first. A
  * token whose choice changed while it was asked for is never kept or handed
  * out; it is asked for again.
+ *
+ * A play builds its links once, as it starts, and asks for them until it
+ * ends: it asks for a token that lasts as long ([validFor]). A token the
+ * server refused is forgotten ([refused]), whatever its expiry says: the
+ * server's signing key changed, or this TV's clock runs behind.
  */
 class StreamTokenManager(
     private val activeChoice: () -> ActiveChoice,
+    /** The wall clock a token's life is told by. Tests pass their own. */
+    private val now: () -> Long = System::currentTimeMillis,
     private val mint: suspend () -> StreamTokenResponse,
 ) {
     /** [activeChoice] says who is active when a token is asked for, and which
      *  choice of them: the choice the token is kept for. */
-    constructor(api: ChinoApi, activeChoice: () -> ActiveChoice) : this(activeChoice, { api.mintStreamToken() })
+    constructor(api: ChinoApi, activeChoice: () -> ActiveChoice) : this(activeChoice = activeChoice, mint = { api.mintStreamToken() })
 
     /** A token, the choice it was minted for and when it runs out. One
      *  immutable value, so a reader never sees a token of one account with the
@@ -45,21 +52,34 @@ class StreamTokenManager(
     @Volatile
     private var minted: Minted? = null
 
-    /** The cached token, where it is [choice]'s and has time left. */
-    private fun cached(choice: ActiveChoice, now: Long): String? =
-        minted?.takeIf { it.choice == choice && now < it.expiresAtEpochMillis - SLACK_MS }?.token
+    /** The cached token, where it is [choice]'s and has more than [SLACK_MS]
+     *  and at least [lifeMs] of its life left. */
+    private fun cached(choice: ActiveChoice, lifeMs: Long): String? {
+        val kept = minted?.takeIf { it.choice == choice } ?: return null
+        val left = kept.expiresAtEpochMillis - now()
+        return kept.token.takeIf { left > SLACK_MS && left >= lifeMs }
+    }
 
     /**
      * Returns a valid stream token of the active account. Blocking, so call it
      * off the main thread (`withContext(Dispatchers.IO)`): it reads the account
      * store and, the first time for a choice, asks chino-api.
      */
-    fun valid(): String = runBlocking {
-        cached(activeChoice(), System.currentTimeMillis())?.let { return@runBlocking it }
+    fun valid(): String = validFor(0L)
+
+    /**
+     * A token of the active account with [lifeMs] of its life left at least:
+     * for links built once and asked for that long, a play's. The kept one
+     * where it lives that long, else a new one, which is kept from then on.
+     * A new one is handed out whatever its life: there is none fresher.
+     * Blocking, as [valid].
+     */
+    fun validFor(lifeMs: Long): String = runBlocking {
+        cached(activeChoice(), lifeMs)?.let { return@runBlocking it }
         mutex.withLock {
             repeat(MINT_ATTEMPTS) {
                 val choice = activeChoice()
-                cached(choice, System.currentTimeMillis())?.let { return@runBlocking it }
+                cached(choice, lifeMs)?.let { return@runBlocking it }
                 // Another account's token, or an old one: gone before the request, so
                 // a request that fails leaves no token of somebody else's behind.
                 minted = null
@@ -69,7 +89,7 @@ class StreamTokenManager(
                 if (activeChoice() != choice) return@repeat
                 val expiresAt = resp.expiresAt
                     ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
-                    ?: (System.currentTimeMillis() + 6L * 60 * 60 * 1000)
+                    ?: (now() + 6L * 60 * 60 * 1000)
                 minted = Minted(resp.token, choice, expiresAt)
                 return@runBlocking resp.token
             }
@@ -81,6 +101,13 @@ class StreamTokenManager(
      *  next [valid] mints one for whoever is signed in then. */
     suspend fun clear() {
         mutex.withLock { minted = null }
+    }
+
+    /** The server refused [token] (a 401 on a link signed with it): it is
+     *  forgotten where it is the one kept, so the next token asked for is a
+     *  new one. A newer one kept since is left as it is. */
+    suspend fun refused(token: String) {
+        mutex.withLock { if (minted?.token == token) minted = null }
     }
 
     companion object {

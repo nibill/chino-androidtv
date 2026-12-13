@@ -18,7 +18,8 @@ import kotlin.math.abs
  * the stream it was on. A packaged title is tried again where it stands
  * instead, and rebuilt at its own quality and position when that keeps
  * failing; it is never put on the on-the-fly ladder. chino-web's
- * lib/playback.ts recovers the same way.
+ * lib/playback.ts recovers the same way. A 401 is none of this: the stream
+ * token was refused, and the player signs anew (Recovery.SignAnew).
  */
 
 /** What the player does about an error or a stall. */
@@ -32,6 +33,13 @@ sealed interface Recovery {
 
     /** Rebuild the source at the same quality, at the position. */
     data class Reload(val quality: String) : Recovery
+
+    /** The server refused the stream token (401): a new one is signed and
+     *  the source rebuilt with it at its quality, where the playhead stood,
+     *  saying nothing (SessionToken.kt). No step down, no try in place: the
+     *  refused token says nothing of the quality, and the same link would
+     *  only be refused again. */
+    data object SignAnew : Recovery
 
     /** Leave the player to it: it is fetching, and a rebuild would throw away
      *  what is arriving. */

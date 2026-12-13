@@ -196,4 +196,55 @@ class StreamTokenManagerTest {
         choose("parent")
         assertEquals("token-of-parent-2", manager.valid())
     }
+
+    /** A manager on a clock of the test's, [wall], its tokens living six hours. */
+    private var wall = Instant.parse("2026-01-10T20:00:00Z").toEpochMilli()
+    private val timed = StreamTokenManager(
+        activeChoice = choice,
+        mint = {
+            minted += 1
+            StreamTokenResponse(token = "timed-$minted", expiresAt = Instant.ofEpochMilli(wall + 6L * 60 * 60 * 1000).toString())
+        },
+        now = { wall },
+    )
+
+    @Test
+    fun `issue 63 a token asked to last longer than the kept one lives is minted anew, and kept from then on`() {
+        assertEquals("timed-1", timed.valid())
+        wall += 5L * 60 * 60 * 1000
+        // An hour left: enough for a picture, not for a play of two and a half.
+        assertEquals("timed-1", timed.valid())
+        assertEquals("timed-2", timed.validFor(150L * 60 * 1000))
+        assertEquals("timed-2", timed.valid())
+    }
+
+    @Test
+    fun `issue 63 the kept token is handed out where it lasts as long as asked`() {
+        assertEquals("timed-1", timed.valid())
+        wall += 60L * 60 * 1000
+        assertEquals("timed-1", timed.validFor(150L * 60 * 1000))
+        assertEquals(1, minted)
+    }
+
+    @Test
+    fun `issue 63 a token asked to last longer than any lives gets a new one, once`() {
+        assertEquals("timed-1", timed.validFor(10L * 60 * 60 * 1000))
+        assertEquals(1, minted)
+    }
+
+    @Test
+    fun `issue 63 a token the server refused is forgotten, whatever its expiry says`() {
+        assertEquals("timed-1", timed.valid())
+        runBlocking { timed.refused("timed-1") }
+        assertEquals("timed-2", timed.valid())
+    }
+
+    @Test
+    fun `issue 63 a refused token that is no longer kept leaves the newer one`() {
+        assertEquals("timed-1", timed.valid())
+        runBlocking { timed.refused("timed-1") }
+        assertEquals("timed-2", timed.valid())
+        runBlocking { timed.refused("timed-1") }
+        assertEquals("timed-2", timed.valid())
+    }
 }

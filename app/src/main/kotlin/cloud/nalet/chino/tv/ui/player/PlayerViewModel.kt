@@ -91,6 +91,9 @@ sealed interface PlayerUiState {
          *  handledKeys with this segment so the normal SkipIntro countdown
          *  doesn't re-fire on top of the pre-skip. */
         val preSkippedIntro: Segment? = null,
+        /** The player is built paused: a rebuild for a token signed anew
+         *  while the viewer had paused. Play goes on from there. */
+        val startPaused: Boolean = false,
     ) : PlayerUiState
     data class Error(val message: String) : PlayerUiState
 
@@ -165,6 +168,9 @@ class PlayerViewModel(
     /** Who is active as the player opens: the account the title plays for.
      *  Blocking, so it is read off the main thread. */
     playsFor: () -> String?,
+    /** A clock that runs on while the TV sleeps: how long ago the links
+     *  were signed anew is told by it. Tests pass their own. */
+    private val clock: () -> Long = { android.os.SystemClock.elapsedRealtime() },
 ) : ViewModel() {
 
     private val itemId: String = mode.itemId
@@ -274,15 +280,25 @@ class PlayerViewModel(
      * start is looked up ([startSec]): the Zap handoff, Play from start, else
      * the saved progress (a reload must not ask for that: the save it would
      * read is still in flight, and Play from start or a Zap scene would apply
-     * again).
+     * again). [refusedToken]: the token the server just refused, forgotten
+     * before a new one is asked for; [paused]: the player is built paused.
      */
-    fun prepare(quality: String?, atSec: Int? = null) {
+    fun prepare(quality: String?, atSec: Int? = null, refusedToken: String? = null, paused: Boolean = false) {
         _state.value = PlayerUiState.Preparing
         // Whatever was said of the stream before is not said of this one.
         _qualityNotice.value = null
         viewModelScope.launch {
             _state.value = try {
-                val token = withContext(Dispatchers.IO) { streamTokens.valid() }
+                // Never the token the server just refused, whatever its
+                // expiry says.
+                refusedToken?.let { withContext(Dispatchers.IO) { streamTokens.refused(it) } }
+                // An extra's links are built as its detail is read: a trailer
+                // is minutes long, so the margin of a play is enough.
+                val extraToken = if (mode is PlayMode.Extra) {
+                    withContext(Dispatchers.IO) { streamTokens.validFor(SESSION_MARGIN_MS) }
+                } else {
+                    null
+                }
                 // What the TV decodes and where its audio goes now: eac3 where
                 // it plays E-AC-3, decoded or passed through (CodecCaps).
                 val caps = withContext(Dispatchers.IO) { playCaps() }
@@ -292,7 +308,7 @@ class PlayerViewModel(
                 // (loadExtra). One the detail does not name says so, and
                 // nothing more is asked.
                 val extra = (mode as? PlayMode.Extra)?.let { m ->
-                    when (val loaded = loadExtra(api, baseUrl, token, capsParam, m.itemId, m.extraId)) {
+                    when (val loaded = loadExtra(api, baseUrl, extraToken.orEmpty(), capsParam, m.itemId, m.extraId)) {
                         is ExtraLoad.Found -> loaded
                         is ExtraLoad.NotAvailable -> {
                             link = loaded.link
@@ -416,6 +432,12 @@ class PlayerViewModel(
                     }
                 } else null
                 val effectiveResume = preSkip?.let { (it.endMs / 1000L).toInt() } ?: resume
+                // The links are built once and asked for until the play ends:
+                // signed with a token that outlasts what is left to play
+                // (sessionLifeMs), a new one where the kept one would not.
+                val token = extraToken ?: withContext(Dispatchers.IO) {
+                    streamTokens.validFor(sessionLifeMs(served?.durationMs ?: item?.durationMs, effectiveResume * 1000L))
+                }
                 // Append the stream token to each sidecar URL — chino-stream's
                 // proxySidecarSubtitle handler authenticates via the same
                 // `?stream=<token>` (or `?token=`) the master.m3u8 uses, so
@@ -491,6 +513,7 @@ class PlayerViewModel(
                     streamToken = token,
                     reloadKey = (prev?.reloadKey ?: 0) + if (prev != null) 1 else 0,
                     surroundAudio = caps.surround,
+                    startPaused = paused,
                 )
             } catch (e: Exception) {
                 PlayerUiState.Error(e.message ?: e::class.java.simpleName)
@@ -680,6 +703,10 @@ class PlayerViewModel(
             }
             val userMessage = if (manifestMissing) {
                 "This title isn't available to stream yet."
+            } else if (httpStatus == 401) {
+                // A 401 that ends the play is on a token just signed anew
+                // (recoverFromError): the server doesn't take the sign-in.
+                TOKEN_NOT_ACCEPTED
             } else {
                 "Playback failed: $code${message?.let { " — $it" } ?: ""}"
             }
@@ -849,6 +876,10 @@ class PlayerViewModel(
      *  kept across the reloads it starts (see [PlaybackRecovery]). */
     private val recovery = PlaybackRecovery()
 
+    /** When ([clock]) the links of this play were last signed anew; null
+     *  while they never were. */
+    private var signedAnewAt: Long? = null
+
     /**
      * A player error at [positionMs]: what to do about it, by how the title
      * is served (PlaybackRecovery; an extra is packaged, [streamMode]). An
@@ -860,9 +891,16 @@ class PlayerViewModel(
      * never put on the on-the-fly ladder. A step down or a reload is started
      * here and goes on at the position; retrying in place and giving up are
      * the screen's to do.
+     *
+     * A 401 on the media ([httpStatus]) is the stream token, not the stream:
+     * a new token is signed and the player rebuilt with it where it stood, at
+     * its quality, saying nothing - paused where it was paused, [playing]
+     * false ([Recovery.SignAnew]). The same link is never asked for again.
+     * A 401 on a token just signed anew ([signsAnew]) ends the play.
      */
-    fun recoverFromError(positionMs: Long): Recovery {
+    fun recoverFromError(positionMs: Long, httpStatus: Int? = null, playing: Boolean = true): Recovery {
         val cur = _state.value as? PlayerUiState.Ready ?: return Recovery.GiveUp
+        if (httpStatus == 401) return onTokenRefused(cur, positionMs, playing)
         val r = recovery.onError(streamMode(mode, cur.playInfo), cur.currentQuality, positionMs, shownQualities(cur.playInfo))
         carryOut(r, cur, positionMs, cause = "error")
         return r
@@ -882,6 +920,27 @@ class PlayerViewModel(
         )
         carryOut(r, cur, positionMs, cause = "stall")
         return r
+    }
+
+    private fun onTokenRefused(cur: PlayerUiState.Ready, positionMs: Long, playing: Boolean): Recovery {
+        val now = clock()
+        val atSec = (positionMs / 1000L).toInt()
+        if (!signsAnew(signedAnewAt?.let { now - it })) {
+            // Not taken either: forgotten, so what asks next gets another.
+            cur.streamToken.takeIf { it.isNotEmpty() }?.let { refused ->
+                appScope.launch(Dispatchers.IO) { streamTokens.refused(refused) }
+            }
+            return Recovery.GiveUp
+        }
+        signedAnewAt = now
+        reportTelemetry("stream_token_renew", mapOf("position_sec" to atSec.toString()))
+        prepare(
+            quality = cur.currentQuality,
+            atSec = atSec,
+            refusedToken = cur.streamToken.takeIf { it.isNotEmpty() },
+            paused = !playing,
+        )
+        return Recovery.SignAnew
     }
 
     private fun carryOut(r: Recovery, cur: PlayerUiState.Ready, positionMs: Long, cause: String) {
@@ -911,7 +970,7 @@ class PlayerViewModel(
             }
             Recovery.RetryInPlace ->
                 reportTelemetry("playback_retry", mapOf("cause" to cause, "position_sec" to atSec.toString()))
-            Recovery.Wait, Recovery.GiveUp -> Unit
+            Recovery.SignAnew, Recovery.Wait, Recovery.GiveUp -> Unit
         }
     }
 

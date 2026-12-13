@@ -423,7 +423,9 @@ private fun ExoPlayback(
             if (ready.resumePositionSec > 0) {
                 it.seekTo(ready.resumePositionSec * 1000L)
             }
-            it.playWhenReady = true
+            // Paused where the player it replaces was paused: a rebuild for
+            // a token signed anew goes on when the viewer presses play.
+            it.playWhenReady = !ready.startPaused
         }
     }
 
@@ -653,25 +655,18 @@ private fun ExoPlayback(
                 }
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                // Auto bug report — fire-and-forget + silent (BugReporter
-                // swallows every failure and session-throttles repeat
-                // fingerprints). Position is read here on the player's
-                // looper, before the report hops threads. Fires even when
-                // the recovery below gets past it, so a flaky rung still
-                // lands on the backlog.
-                viewModel.reportPlayerErrorBug(
-                    code = error.errorCodeName,
-                    message = error.message,
-                    stack = error.stackTraceToString(),
-                    positionSec = player.currentPosition / 1000L,
-                )
+                // Position is read here on the player's looper, before
+                // anything hops threads.
+                val positionMs = player.currentPosition
                 // Recover before bothering the viewer with an error screen
                 // (PlaybackRecovery): an on-the-fly title drops a rung of its
                 // ladder — chino-stream's high rung is often the only one
                 // still warming when medium/low have been cached for hours —
                 // and a packaged one is tried again where it stands, then
-                // rebuilt at its quality. The error UI only once that is
-                // spent.
+                // rebuilt at its quality. A 401 is the stream token, which the
+                // play outlived: signed anew and rebuilt where it stands, at
+                // its quality, paused where it was paused. The error UI only
+                // once that is spent.
                 val httpCause = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
                 // A manifest 404 = the item has no playback asset. No retry or
                 // rung can fix that (every rung 404s), so surface the "not
@@ -679,13 +674,26 @@ private fun ExoPlayback(
                 val manifestMissing = httpCause?.responseCode == 404 &&
                     (httpCause.dataSpec.uri.toString().contains(".m3u8"))
                 val recovery = if (manifestMissing) Recovery.GiveUp
-                else viewModel.recoverFromError(player.currentPosition)
+                else viewModel.recoverFromError(positionMs, httpCause?.responseCode, player.playWhenReady)
+                // Auto bug report — fire-and-forget + silent (BugReporter
+                // swallows every failure and session-throttles repeat
+                // fingerprints). Fires even when the recovery gets past it,
+                // so a flaky rung still lands on the backlog; not for a token
+                // that ran out and was signed anew, which is no fault.
+                if (recovery != Recovery.SignAnew) {
+                    viewModel.reportPlayerErrorBug(
+                        code = error.errorCodeName,
+                        message = error.message,
+                        stack = error.stackTraceToString(),
+                        positionSec = positionMs / 1000L,
+                    )
+                }
                 when (recovery) {
                     // ExoPlayer keeps the playhead through an error: prepare()
                     // loads again from there.
                     Recovery.RetryInPlace -> player.prepare()
                     // The ViewModel is rebuilding the player at the position.
-                    is Recovery.StepDown, is Recovery.Reload -> Unit
+                    is Recovery.StepDown, is Recovery.Reload, Recovery.SignAnew -> Unit
                     Recovery.GiveUp, Recovery.Wait -> {
                         // Pull HTTP status + failing URL off the cause when the
                         // root error is an HLS segment fetch failure. Mirrors the
@@ -763,7 +771,7 @@ private fun ExoPlayback(
                     "rebuffer_quality_fallback",
                     mapOf("stall_ms" to (System.currentTimeMillis() - since).toString()),
                 )
-                is Recovery.Reload, Recovery.Wait, Recovery.GiveUp -> Unit
+                is Recovery.Reload, Recovery.SignAnew, Recovery.Wait, Recovery.GiveUp -> Unit
             }
             // A seek within BUFFERING reports no state change: re-arm by hand.
             if (rebufferSinceMs.value > 0L) rebufferSinceMs.value = System.currentTimeMillis()
