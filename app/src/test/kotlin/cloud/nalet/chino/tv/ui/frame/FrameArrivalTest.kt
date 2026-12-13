@@ -317,8 +317,8 @@ class FrameArrivalTest {
         press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
         drawn { focusedNodes().size == 1 && focused() == "the title's page" }
         press(NativeKeyEvent.KEYCODE_BACK)
-        drawn { focusedNodes().size == 1 && focused() != "the title's page" }
-        assertEquals("back on the card", card, words())
+        // Back on the card, once home has laid it out again.
+        drawn { focusedNodes().size == 1 && words() == card }
         holdOk()
         val inMenu = words()
         assertNotEquals("the card's menu has the focus", card, inMenu)

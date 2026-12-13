@@ -267,7 +267,7 @@ class ReachFromHomeTest {
         press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
         assertEquals("home", focused())
         whoIsWatchingAndBack(ups = 2)
-        until("home again") { focused() != null && current() == listOf("home") }
+        until("home again, on the card the rail was opened from") { current() == listOf("home") && focused() == card.first }
         assertEquals("on the card the rail was opened from", card, focusedAt())
         assertFalse("the rail closed", railOpen())
     }
@@ -286,7 +286,7 @@ class ReachFromHomeTest {
         press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
         assertEquals("movies", focused())
         whoIsWatchingAndBack(ups = 3)
-        until("movies again") { focused() != null && current() == listOf("movies") }
+        until("movies again, on the card the rail was opened from") { current() == listOf("movies") && focused() == card.first }
         assertEquals("on the card the rail was opened from", card, focusedAt())
         assertFalse("the rail closed", railOpen())
     }
@@ -301,12 +301,14 @@ class ReachFromHomeTest {
         while (focused() != "see your account" && steps++ < 12) press(NativeKeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals("see your account", focused())
         press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
-        until("the account page") { compose.onAllNodes(hasText("Auto-skip intros & recaps")).fetchSemanticsNodes().isEmpty() && current() == listOf("settings") && focused() != null }
+        // The account page drawn: its page has the focus, the rail closed.
+        until("the account page") { compose.onAllNodes(hasText("Auto-skip intros & recaps")).fetchSemanticsNodes().isEmpty() && current() == listOf("settings") && focused() != null && !railOpen() }
         press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
         assertEquals("settings", focused())
         press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
-        until("settings again") { compose.onAllNodes(hasText("Auto-skip intros & recaps")).fetchSemanticsNodes().isNotEmpty() && focused() != null }
-        assertEquals("back on the button that opened the account page", "see your account", focused())
+        until("settings again, back on the button that opened the account page") {
+            compose.onAllNodes(hasText("Auto-skip intros & recaps")).fetchSemanticsNodes().isNotEmpty() && focused() == "see your account"
+        }
         press(NativeKeyEvent.KEYCODE_BACK)
         until("home: no second settings, no account page between") { current() == listOf("home") && focused() != null }
     }
