@@ -23,7 +23,6 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.text.LanguageFeatureSpan
 import androidx.media3.common.text.RubySpan
 import androidx.media3.common.text.TextAnnotation
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.text.TextRenderer
@@ -341,9 +340,10 @@ class LaidOutCues(private val output: TextOutput) : TextOutput {
  * is on when it decodes it here, rather than parsing every one as the
  * playback starts. Its decoders are Media3's, but for PGS: a .sup sidecar is
  * read by SupParser, its display sets drawn as each is shown
- * ([SubtitleDecoders], SupSubtitles.kt).
+ * ([SubtitleDecoders], SupSubtitles.kt). Its video decoder starts on the
+ * view's surface alone ([SurfaceFirstRenderersFactory], SurfaceFirstVideo.kt).
  */
-class StreamRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+class StreamRenderersFactory(context: Context) : SurfaceFirstRenderersFactory(context) {
     override fun buildTextRenderers(
         context: Context,
         output: TextOutput,

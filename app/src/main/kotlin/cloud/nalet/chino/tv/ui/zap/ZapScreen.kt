@@ -95,7 +95,9 @@ fun ZapScreen(
     // Built once the player before it is released (OnePlayer): back from a
     // title, that title's screen is still up as this one starts again.
     val player = remember {
-        val builder = ExoPlayer.Builder(context)
+        // Its video decoder starts on the view's surface alone, as a title's
+        // does (SurfaceFirstVideo.kt).
+        val builder = ExoPlayer.Builder(context, cloud.nalet.chino.tv.ui.player.SurfaceFirstRenderersFactory(context))
             // A card starts on the master's first variant: the one the
             // prefetch and chino-stream warmed.
             .setTrackSelector(firstVariantTrackSelector(context))

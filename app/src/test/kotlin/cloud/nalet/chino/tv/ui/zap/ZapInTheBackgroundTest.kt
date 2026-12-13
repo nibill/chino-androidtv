@@ -148,6 +148,18 @@ class ZapInTheBackgroundTest {
     }
 
     @Test
+    fun `issue 70 Zap's player starts its video decoder on the view's surface alone`() {
+        zap()
+        val player = zapPlayer() as androidx.media3.exoplayer.ExoPlayer
+        val videos = compose.runOnIdle {
+            (0 until player.rendererCount).filter { player.getRendererType(it) == androidx.media3.common.C.TRACK_TYPE_VIDEO }
+                .map { player.getRenderer(it) }
+        }
+        assertTrue(videos.any { it is cloud.nalet.chino.tv.ui.player.SurfaceFirstVideoRenderer })
+        assertFalse(videos.any { it.javaClass == androidx.media3.exoplayer.video.MediaCodecVideoRenderer::class.java })
+    }
+
+    @Test
     fun `issue 28 the Home key while Zap plays leaves its player paused, and still paused when the person comes back`() {
         zap()
         val player = zapPlayer()
