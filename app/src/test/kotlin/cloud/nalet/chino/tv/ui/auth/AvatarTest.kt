@@ -40,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.data.auth.AccountStore
-import cloud.nalet.chino.tv.ui.library.TvTopBar
+import cloud.nalet.chino.tv.ui.frame.RailItem
+import cloud.nalet.chino.tv.ui.frame.TvRail
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import cloud.nalet.chino.tv.ui.theme.ChinoBg
 import cloud.nalet.chino.tv.ui.theme.ChinoFocus
 import cloud.nalet.chino.tv.ui.theme.ChinoTvTheme
@@ -214,21 +217,38 @@ class AvatarTest {
     }
 
     @Test
-    fun `3_C12 the top bar's avatar is a square, and so is the ring round it`() {
+    fun `3_C12 2_C9 the rail's avatar is a square, and the ring round its row lies inside the row`() {
+        val avatar = FocusRequester()
         show {
-            Box(Modifier.fillMaxSize().background(ChinoBg)) { TvTopBar(activeAccount = alex, onAccountClick = {}) }
+            Box(Modifier.fillMaxSize().background(ChinoBg)) {
+                TvRail(
+                    current = RailItem.Home, open = true, account = alex, bell = null, moreShown = false, onItem = {},
+                    item = { if (it == RailItem.Avatar) Modifier.focusRequester(avatar) else Modifier },
+                )
+            }
         }
-        val px = assertSquare("Alex Urban", Color(0xFF9E86FF))
-        compose.onNode(hasContentDescription("Avatar for Alex Urban") and hasClickAction())
-            .performSemanticsAction(SemanticsActions.RequestFocus)
+        // A screen reader hears the account's name, and nothing of the
+        // square's letters.
+        val row = compose.onNode(hasContentDescription("Alex Urban")).fetchSemanticsNode().boundsInWindow
+        compose.onAllNodes(hasText("au")).assertCountEquals(0)
+        // The 32-dp square in the middle of the row's 40-dp cell, in the TV's
+        // dp of 2 px.
+        val square = Rect(row.left + 8f, row.center.y - 32f, row.left + 72f, row.center.y + 32f)
+        fun assertSquareDrawn(drawn: Bitmap) {
+            for (x in listOf(square.left + 1f, square.right - 2f)) for (y in listOf(square.top + 1f, square.bottom - 2f)) {
+                assertEquals("the square's corner $x, $y", Color(0xFF9E86FF).toArgb(), drawn.getPixel(x.toInt(), y.toInt()))
+            }
+        }
+        assertSquareDrawn(window())
+        compose.runOnIdle { avatar.requestFocus() }
+        compose.mainClock.advanceTimeBy(400)
         compose.waitForIdle()
-        // The middle of the ring at its growth, in the TV's dp of 2 px: out
-        // from the avatar's edge by its growth, the 2 dp gap and half of 3 dp.
-        val out = px.width * 0.025f + (2f + 1.5f) * 2f * 1.05f
+        // Focused: the row's ring, 3 dp inside its left edge, the square
+        // whole within it; nothing of the ring left of the row.
         val drawn = window()
-        for (x in listOf(px.left - out, px.right + out)) for (y in listOf(px.top - out, px.bottom + out)) {
-            assertEquals("the ring in its corner $x, $y", ChinoFocus.Ring.toArgb(), drawn.getPixel(x.toInt(), y.toInt()))
-        }
+        assertEquals("the ring inside the row's edge", ChinoFocus.Ring.toArgb(), drawn.getPixel((row.left + 3f).toInt(), row.center.y.toInt()))
+        assertTrue("no ring outside the row", drawn.getPixel((row.left - 3f).toInt(), row.center.y.toInt()) != ChinoFocus.Ring.toArgb())
+        assertSquareDrawn(drawn)
     }
 
     @Composable
@@ -237,8 +257,8 @@ class AvatarTest {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Where they are: the top bar, the account page, the question before
-        // an account leaves the TV, who's watching.
+        // Where they are: the old top bar's size, the account page, the
+        // question before an account leaves the TV, who's watching.
         val sizes: List<Dp> = listOf(36.dp, 64.dp, 72.dp, 120.dp)
         sizes.forEach { Avatar(alex.displayName, alex.email, it) }
         // An accent above and a descender below: the letters' whole height.

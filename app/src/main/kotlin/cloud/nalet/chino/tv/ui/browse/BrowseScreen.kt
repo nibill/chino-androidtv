@@ -22,7 +22,7 @@ import cloud.nalet.chino.tv.ui.theme.ReturnFocus
 import cloud.nalet.chino.tv.ui.theme.Shell
 import cloud.nalet.chino.tv.ui.theme.runToScreenEnd
 import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
-import cloud.nalet.chino.tv.ui.theme.requestSoon
+import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
@@ -98,76 +98,71 @@ fun BrowseScreen(
     val state by viewModel.state.collectAsState()
     val savedItems by viewModel.savedItems.collectAsState()
     // Hold-OK on any grid card opens the shared card-actions menu (the same
-    // scrim + #161B22 popover the Home rails use). Hosted here above the whole
-    // page so its scrim dims the rail + topbar + grid; null = closed.
+    // scrim + #161B22 popover the Home rails use). Hosted over the whole
+    // frame so its scrim dims the rail + grid; null = closed.
     var activeCardMenu by remember { mutableStateOf<CardMenuRequest?>(null) }
-    // The focus: on the rail's item of this page as it opens from the rail,
-    // back on the card that opened a title's page as it comes back from it,
-    // and on the first chip once what a try again loaded takes its place -
-    // never where the platform would put it when the try again goes, the
-    // rail.
-    val railFocus = remember { FocusRequester() }
+    // The focus: on the first chip as the page arrives, back on the card
+    // that opened a title's page as it comes back from it, and on the rail
+    // while the page loads - a try again too - unless the person moved it
+    // there meanwhile.
     val firstChip = remember { FocusRequester() }
     val back = rememberReturnFocus()
-    var retried by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!back.restore()) requestSoon(railFocus)
-    }
-    LaunchedEffect(state) {
-        if (retried && state is BrowseUiState.Ready) {
-            retried = false
-            requestSoon(firstChip)
-        }
-    }
+    val held = rememberHeldFocus()
+    back.keptBy(held)
     ChinoPage {
-        Box(modifier = Modifier.fillMaxSize()) {
-            TvFrame(
-                current = if (type == "series") RailItem.Shows else RailItem.Movies,
-                nav = FrameNav(
-                    onHome = onHomeNav,
-                    onMovies = onMoviesNav,
-                    onSeries = onSeriesNav,
-                    onWatchlist = onWatchlist,
-                    onZap = onZapNav,
-                    onSettings = onSettings,
-                    onSearch = onSearch,
-                    onAccountClick = onAccountClick,
-                    noticesBell = noticesBell,
-                ),
-                activeAccount = activeAccount,
-                railFocus = railFocus,
-            ) {
-                    when (val s = state) {
-                        BrowseUiState.Loading -> Centered(pageTitle, loading = true)
-                        is BrowseUiState.Error -> LoadError(
-                            title = browseLoadErrorTitle(pageTitle),
-                            failure = s.failure,
-                            onRetry = { retried = true; viewModel.retry() },
-                        )
-                        is BrowseUiState.Ready -> BrowseGrid(
-                            s = s,
-                            pageTitle = pageTitle,
-                            type = type,
-                            savedItems = savedItems,
-                            onItemSelected = onItemSelected,
-                            onFilters = viewModel::setFilters,
-                            onLoadMore = viewModel::loadMore,
-                            onShowMenu = { activeCardMenu = it },
-                            onToggleWatched = viewModel::toggleWatched,
-                            onPlay = { id -> back.opens(id); onPlay(id) },
-                            returnFocus = back,
-                            firstChip = firstChip,
-                        )
-                    }
-                }
+        TvFrame(
+            current = if (type == "series") RailItem.Shows else RailItem.Movies,
+            nav = FrameNav(
+                onHome = onHomeNav,
+                onMovies = onMoviesNav,
+                onSeries = onSeriesNav,
+                onWatchlist = onWatchlist,
+                onZap = onZapNav,
+                onSettings = onSettings,
+                onSearch = onSearch,
+                onAccountClick = onAccountClick,
+                noticesBell = noticesBell,
+            ),
+            activeAccount = activeAccount,
+            held = held,
+            pageFocus = firstChip,
+            loading = state is BrowseUiState.Loading,
+            shows = state::class,
+            restore = back::restore,
             // Closing it gives the focus back to the card that opened it, or
             // the one beside it where a pick took it away, else the first
-            // chip - never the rail's Home.
-            CardMenuOverlay(
-                request = activeCardMenu,
-                onClose = { activeCardMenu = null },
-                fallback = firstChip,
-            )
+            // chip - never the rail.
+            overlay = {
+                CardMenuOverlay(
+                    request = activeCardMenu,
+                    onClose = { activeCardMenu = null },
+                    fallback = firstChip,
+                )
+            },
+        ) {
+            when (val s = state) {
+                BrowseUiState.Loading -> Centered(pageTitle, loading = true)
+                is BrowseUiState.Error -> LoadError(
+                    title = browseLoadErrorTitle(pageTitle),
+                    failure = s.failure,
+                    onRetry = viewModel::retry,
+                    focusFirst = false,
+                )
+                is BrowseUiState.Ready -> BrowseGrid(
+                    s = s,
+                    pageTitle = pageTitle,
+                    type = type,
+                    savedItems = savedItems,
+                    onItemSelected = onItemSelected,
+                    onFilters = viewModel::setFilters,
+                    onLoadMore = viewModel::loadMore,
+                    onShowMenu = { activeCardMenu = it },
+                    onToggleWatched = viewModel::toggleWatched,
+                    onPlay = { id -> back.opens(id); onPlay(id) },
+                    returnFocus = back,
+                    firstChip = firstChip,
+                )
+            }
         }
     }
 }
@@ -194,7 +189,7 @@ private fun BrowseGrid(
             last >= (gridState.layoutInfo.totalItemsCount - 12)
         }.collect { nearEnd -> if (nearEnd && s.hasMore && !s.loadingMore) onLoadMore() }
     }
-    // From the rail's line and the top bar's to the screen's right and bottom
+    // From the page's start and the screen's top to its right and bottom
     // edges, the titles that scroll by shown to them; the page's content a
     // gutter in from each, as chino-web's.
     LazyVerticalGrid(

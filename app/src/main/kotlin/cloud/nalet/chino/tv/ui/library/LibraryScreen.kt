@@ -7,7 +7,6 @@ import cloud.nalet.chino.tv.ui.theme.CardPlace
 import cloud.nalet.chino.tv.ui.theme.cardWords
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import cloud.nalet.chino.tv.ui.theme.ChinoSurfaceHi
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
@@ -73,9 +72,6 @@ import androidx.tv.material3.Text
 import cloud.nalet.chino.tv.R
 import cloud.nalet.chino.tv.data.model.Item
 import cloud.nalet.chino.tv.data.model.episodeCode
-import cloud.nalet.chino.tv.ui.addons.LocalAddonMore
-import cloud.nalet.chino.tv.ui.addons.MORE
-import cloud.nalet.chino.tv.ui.addons.morePagesOffered
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
 import cloud.nalet.chino.tv.ui.theme.ChinoBg
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
@@ -88,7 +84,6 @@ import cloud.nalet.chino.tv.ui.theme.ChinoSurface
 import cloud.nalet.chino.tv.ui.theme.ChinoText
 import cloud.nalet.chino.tv.ui.theme.FocusKind
 import cloud.nalet.chino.tv.ui.theme.ItemFocus
-import cloud.nalet.chino.tv.ui.theme.LogoMark
 import cloud.nalet.chino.tv.ui.theme.PosterImage
 import cloud.nalet.chino.tv.ui.theme.focusStyle
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
@@ -99,6 +94,7 @@ import cloud.nalet.chino.tv.ui.theme.ScrollsClearOfEdges
 import cloud.nalet.chino.tv.ui.theme.runToScreenEnd
 import cloud.nalet.chino.tv.ui.theme.ReturnFocus
 import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
+import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.focusFirstOf
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -106,21 +102,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import cloud.nalet.chino.tv.ui.theme.LoadError
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.composables.icons.lucide.Bookmark
 import com.composables.icons.lucide.ChevronRight
-import com.composables.icons.lucide.Ellipsis
-import com.composables.icons.lucide.Film
-import com.composables.icons.lucide.House
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Play
-import com.composables.icons.lucide.Plus
-import com.composables.icons.lucide.Search
-import com.composables.icons.lucide.Settings
-import com.composables.icons.lucide.Tv
-import com.composables.icons.lucide.User
 import com.composables.icons.lucide.X
-import com.composables.icons.lucide.Zap
 import com.composables.icons.lucide.Check
 import cloud.nalet.chino.tv.ui.theme.WatchedMark
 import cloud.nalet.chino.tv.ui.theme.WatchlistMark
@@ -170,53 +156,132 @@ fun LibraryScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     ChinoPage {
-        when (val s = state) {
-            LibraryUiState.Loading -> CenterText(stringResource(R.string.library_loading))
-            // The screen's way on: try again, focused first.
-            is LibraryUiState.Error -> LoadError(
-                title = stringResource(R.string.library_error_title),
-                failure = s.failure,
-                onRetry = viewModel::refresh,
-            )
-            is LibraryUiState.Ready -> {
-                // Even when both rows are empty (filter zeroed the list) we
-                // still want to render the chip row so the user can change or
-                // clear the filter — replacing the screen with "no items" stops
-                // them from recovering without app restart.
-                LibraryContent(
-                    movies = s.movies,
-                    series = s.series,
-                    continueWatching = s.continueWatching,
-                    watchlist = watchlist,
-                    baseUrl = s.baseUrl,
-                    streamToken = s.streamToken,
-                    genres = s.genres,
-                    filter = s.filter,
-                    heroItem = s.heroPool.getOrNull(s.heroIndex) ?: s.movies.firstOrNull() ?: s.series.firstOrNull(),
-                    heroIndex = s.heroIndex,
-                    heroCount = s.heroPool.size,
-                    topRated = s.topRated,
-                    onItemSelected = onItemSelected,
-                    onHeroPlay = onHeroPlay,
-                    onSearch = onSearch,
-                    onSettings = onSettings,
-                    onWatchlist = onWatchlist,
-                    onAccountClick = onAccountClick,
-                    onMoviesNav = onMoviesNav,
-                    onSeriesNav = onSeriesNav,
-                    noticesBell = noticesBell,
-                    activeAccount = activeAccount,
-                    onFilterChange = viewModel::applyFilter,
-                    onHeroFocusChanged = viewModel::setHeroRotationPaused,
-                    homeEntryNonce = homeEntryNonce,
-                    onRailHome = viewModel::onRailHome,
-                    onZap = onZap,
-                    onRemoveFromContinueWatching = viewModel::removeFromContinueWatching,
-                    onToggleWatched = viewModel::toggleWatched,
-                    onPlayCard = onPlayCard,
+        HomeFrame(
+            nav = FrameNav(
+                onHome = viewModel::onRailHome,
+                onMovies = onMoviesNav,
+                onSeries = onSeriesNav,
+                onWatchlist = onWatchlist,
+                onSettings = onSettings,
+                onZap = onZap,
+                onSearch = onSearch,
+                onAccountClick = onAccountClick,
+                noticesBell = noticesBell,
+            ),
+            activeAccount = activeAccount,
+            homeEntryNonce = homeEntryNonce,
+            loading = state is LibraryUiState.Loading,
+            shows = state::class,
+        ) { home ->
+            when (val s = state) {
+                LibraryUiState.Loading -> CenterText(stringResource(R.string.library_loading))
+                // The screen's way on: try again, given the focus by the frame.
+                is LibraryUiState.Error -> LoadError(
+                    title = stringResource(R.string.library_error_title),
+                    failure = s.failure,
+                    onRetry = viewModel::refresh,
+                    focusFirst = false,
                 )
+                is LibraryUiState.Ready -> {
+                    // Even when both rows are empty (filter zeroed the list) we
+                    // still want to render the chip row so the user can change or
+                    // clear the filter — replacing the screen with "no items" stops
+                    // them from recovering without app restart.
+                    HomePage(
+                        home = home,
+                        movies = s.movies,
+                        series = s.series,
+                        continueWatching = s.continueWatching,
+                        watchlist = watchlist,
+                        baseUrl = s.baseUrl,
+                        streamToken = s.streamToken,
+                        filter = s.filter,
+                        heroItem = s.heroPool.getOrNull(s.heroIndex) ?: s.movies.firstOrNull() ?: s.series.firstOrNull(),
+                        heroIndex = s.heroIndex,
+                        heroCount = s.heroPool.size,
+                        topRated = s.topRated,
+                        onItemSelected = onItemSelected,
+                        onHeroPlay = onHeroPlay,
+                        onMoviesNav = onMoviesNav,
+                        onSeriesNav = onSeriesNav,
+                        onHeroFocusChanged = viewModel::setHeroRotationPaused,
+                        onRemoveFromContinueWatching = viewModel::removeFromContinueWatching,
+                        onToggleWatched = viewModel::toggleWatched,
+                        onPlayCard = onPlayCard,
+                    )
+                }
             }
         }
+    }
+}
+
+/** What the home's frame hands its page: the hero's play, where the focus
+ *  starts; where it goes back to from what a card opened; and the way to
+ *  the card's menu. */
+internal class HomeFocus(
+    val heroPlay: FocusRequester,
+    val back: ReturnFocus,
+    val showCardMenu: (CardMenuRequest) -> Unit,
+)
+
+/**
+ * Home's frame, around the page while it loads, fails or shows: the rail
+ * with home current, and the card's menu over it all. The focus starts on
+ * the hero's play - on every entry: sign-in, BACK from the player, home
+ * on the rail - and where there is no hero, on the page's first item;
+ * BACK from what a card opened, on that card. While home loads, the rail
+ * holds it, and where the person moves it there, it stays.
+ */
+@Composable
+private fun HomeFrame(
+    nav: FrameNav,
+    activeAccount: cloud.nalet.chino.tv.data.auth.Account?,
+    homeEntryNonce: Int,
+    loading: Boolean,
+    shows: Any? = null,
+    content: @Composable (HomeFocus) -> Unit,
+) {
+    // Hold-OK on any card opens a single shared actions menu hosted over the
+    // whole frame (so its scrim covers the whole page). Cards request it via
+    // showCardMenu; null = closed.
+    var activeCardMenu by remember { mutableStateOf<CardMenuRequest?>(null) }
+    val heroPlayFocus = remember { FocusRequester() }
+    val back = rememberReturnFocus()
+    val held = rememberHeldFocus()
+    back.keptBy(held)
+    val home = remember(back) { HomeFocus(heroPlayFocus, back) { activeCardMenu = it } }
+    // Home on the rail while on home: the hero's play again, as the person
+    // asked - the frame starts the view over at its top, and the hero's play
+    // takes it where the rows are drawn anew.
+    var nonceSeen by remember { mutableStateOf(homeEntryNonce) }
+    LaunchedEffect(homeEntryNonce) {
+        if (homeEntryNonce == nonceSeen) return@LaunchedEffect
+        nonceSeen = homeEntryNonce
+        held.put(heroPlayFocus)
+    }
+    TvFrame(
+        current = RailItem.Home,
+        nav = nav,
+        activeAccount = activeAccount,
+        held = held,
+        pageFocus = heroPlayFocus,
+        loading = loading,
+        shows = shows,
+        restore = back::restore,
+        // Card-actions overlay — a single instance hosted above the whole
+        // page so its scrim dims the rail and the shelves. Opened by hold-OK
+        // on any card (Home rails or CW shelf); BACK / scrim tap closes it,
+        // the focus back on the card - or, where a pick took the card off
+        // its shelf, the one beside it, else the hero's play.
+        overlay = {
+            CardMenuOverlay(
+                request = activeCardMenu,
+                onClose = { activeCardMenu = null },
+                fallback = heroPlayFocus,
+            )
+        },
+    ) {
+        content(home)
     }
 }
 
@@ -256,61 +321,10 @@ internal fun LibraryContent(
     /** A card menu's play or resume ([playCardAction]). */
     onPlayCard: (itemId: String, resumeSec: Int) -> Unit = { id, _ -> onHeroPlay(id) },
 ) {
-    val featured = heroItem
-    // Hold-OK on any card opens a single shared actions menu hosted here at the
-    // top of the content (so its scrim covers the whole page). Cards request it
-    // via onShowCardMenu; null = closed.
-    var activeCardMenu by remember { mutableStateOf<CardMenuRequest?>(null) }
-    val showCardMenu: (CardMenuRequest) -> Unit = { activeCardMenu = it }
-    // Park focus on the hero Play button whenever the home (re)enters
-    // composition. NavHost drops the LIBRARY destination off-screen while the
-    // player/detail is up, so popping BACK re-composes this content and the
-    // effect re-fires — landing the "camera" back on top of the main page
-    // (the hero) instead of stranded on the rail or wherever focus last sat.
-    // Same reset web/mobile do when you return to home. requestFocus is
-    // wrapped because the hero is null while a type-filter zeroes the rows.
-    val heroPlayFocus = remember { FocusRequester() }
-    val searchFocus = remember { FocusRequester() }
-    val pageScroll = rememberScrollState()
-    // Whenever the hero gains focus — on home entry AND when the user presses
-    // UP from a shelf back into it — snap the page to the TOP so the WHOLE
-    // hero (title and all) shows, not just the bottom-left Play button that
-    // the focus-driven bringIntoView would otherwise reveal. animateScrollTo
-    // wins the scroll mutex over that bringIntoView (it's launched a frame
-    // later), so there's no slide-then-snap fight.
-    var heroFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(heroFocused) {
-        if (heroFocused) runCatching { pageScroll.animateScrollTo(0) }
-    }
-    // Home opens with the focus on the hero's play, in the shared focus
-    // style, on every entry - sign-in, BACK from the player, rail Home (the
-    // nonce). The carousel holds while the hero has the focus, so the
-    // focused button is never swapped away. Without a hero (a filter emptied
-    // the rows), the search field.
-    // BACK from what a card opened - a title's page, the player from its
-    // menu - gives the focus back to that card instead.
-    val back = rememberReturnFocus()
-    LaunchedEffect(homeEntryNonce) {
-        if (back.restore()) return@LaunchedEffect
-        repeat(3) {
-            if (runCatching { heroPlayFocus.requestFocus() }.isSuccess) return@LaunchedEffect
-            androidx.compose.runtime.withFrameNanos { }
-        }
-        runCatching { searchFocus.requestFocus() }
-    }
-    // Rail-and-topbar layout matching chino-web's Header + Sidebar + the
-    // chino-mobile tablet form factor. SideRail pinned to the left, TopBar
-    // above the scroll region with the inline search bar; everything else
-    // (hero + filter chips + shelves) stacks vertically inside the
-    // scrollable Column on the right.
-    // Outer Box hosts the card-actions menu overlay on top of the whole page.
-    Box(modifier = Modifier.fillMaxSize()) {
-    TvFrame(
-        current = RailItem.Home,
+    HomeFrame(
         nav = FrameNav(
             // Rail Home while already on the library: re-park focus on the
-            // hero Play (bump the nonce) AND clear any active filter. Plain
-            // onFilterChange wouldn't re-fire the focus effect.
+            // hero Play (bump the nonce) AND clear any active filter.
             onHome = onRailHome,
             onMovies = onMoviesNav,
             onSeries = onSeriesNav,
@@ -322,11 +336,75 @@ internal fun LibraryContent(
             noticesBell = noticesBell,
         ),
         activeAccount = activeAccount,
-        searchFocus = searchFocus,
-        searchDownTarget = heroPlayFocus,
-    ) {
+        homeEntryNonce = homeEntryNonce,
+        loading = false,
+    ) { home ->
+        HomePage(
+            home = home,
+            movies = movies,
+            series = series,
+            continueWatching = continueWatching,
+            watchlist = watchlist,
+            baseUrl = baseUrl,
+            streamToken = streamToken,
+            filter = filter,
+            heroItem = heroItem,
+            heroIndex = heroIndex,
+            heroCount = heroCount,
+            topRated = topRated,
+            onItemSelected = onItemSelected,
+            onHeroPlay = onHeroPlay,
+            onMoviesNav = onMoviesNav,
+            onSeriesNav = onSeriesNav,
+            onHeroFocusChanged = onHeroFocusChanged,
+            onRemoveFromContinueWatching = onRemoveFromContinueWatching,
+            onToggleWatched = onToggleWatched,
+            onPlayCard = onPlayCard,
+        )
+    }
+}
+
+/** Home's page: the hero, then the shelves. */
+@Composable
+private fun HomePage(
+    home: HomeFocus,
+    movies: List<Item>,
+    series: List<Item>,
+    continueWatching: List<cloud.nalet.chino.tv.data.api.ContinueWatchingItem>,
+    watchlist: Set<String>,
+    baseUrl: String,
+    streamToken: String,
+    filter: BrowseFilter,
+    heroItem: Item?,
+    heroIndex: Int,
+    heroCount: Int,
+    topRated: List<Item>,
+    onItemSelected: (String) -> Unit,
+    onHeroPlay: (String) -> Unit,
+    onMoviesNav: () -> Unit,
+    onSeriesNav: () -> Unit,
+    onHeroFocusChanged: (Boolean) -> Unit,
+    onRemoveFromContinueWatching: (String) -> Unit,
+    onToggleWatched: (itemId: String, markWatched: Boolean) -> Unit,
+    onPlayCard: (itemId: String, resumeSec: Int) -> Unit,
+) {
+    val featured = heroItem
+    val heroPlayFocus = home.heroPlay
+    val back = home.back
+    val showCardMenu = home.showCardMenu
+    val pageScroll = rememberScrollState()
+    // Whenever the hero gains focus — on home entry AND when the user presses
+    // UP from a shelf back into it — snap the page to the TOP so the WHOLE
+    // hero (title and all) shows, not just the bottom-left Play button that
+    // the focus-driven bringIntoView would otherwise reveal. animateScrollTo
+    // wins the scroll mutex over that bringIntoView (it's launched a frame
+    // later), so there's no slide-then-snap fight.
+    var heroFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(heroFocused) {
+        if (heroFocused) runCatching { pageScroll.animateScrollTo(0) }
+    }
             // Outer column scrolls so DPAD_DOWN can walk past the visible
-            // portion. The rail + TopBar stay fixed; only the
+            // portion. The rail stays fixed; only the
             // hero / chips / shelves move under the camera - out to the
             // screen's right and bottom edges, the shelves running to the
             // right edge; what rests keeps the shell's gutter, and a focused
@@ -352,7 +430,6 @@ internal fun LibraryContent(
                     heroIndex = heroIndex,
                     heroCount = heroCount,
                     playFocusRequester = heroPlayFocus,
-                    upTarget = searchFocus,
                     onFocusWithin = { f -> heroFocused = f; onHeroFocusChanged(f) },
                     onPlay = { onHeroPlay(item.id) },
                     detailsFocus = back.requester(HERO_DETAILS),
@@ -479,18 +556,6 @@ internal fun LibraryContent(
         }
             }
             }
-        }
-        // Card-actions overlay — a single instance hosted above the whole page
-        // so its scrim dims the rail + topbar + shelves. Opened by hold-OK on
-        // any card (Home rails or CW shelf); BACK / scrim tap closes it, the
-        // focus back on the card - or, where a pick took the card off its
-        // shelf, the one beside it, else the hero's play.
-        CardMenuOverlay(
-            request = activeCardMenu,
-            onClose = { activeCardMenu = null },
-            fallback = heroPlayFocus,
-        )
-    }
 }
 
 /**
@@ -548,283 +613,9 @@ internal fun CardMenuOverlay(
 /** The hero's "see details", as [ReturnFocus] knows it. */
 private const val HERO_DETAILS = "hero/details"
 
-/* ────────────────────────────  SideRail + TopBar  ────────────────────────── */
-
-/** Vertical nav rail — `>c` brand mark up top, House / Film / Tv stacked
- *  in the middle, Settings pinned at bottom, with **more** over it while
- *  the server offers an addon's page (docs/chino, addons in the apps,
- *  19.5.5). Mirrors chino-mobile's SideRail composable so the two clients
- *  have visual parity on the same form factor. Rail items use tv-material3
- *  Button so DPAD focus picks up the scale + outline focused state for
- *  free. */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-@Composable
-internal fun TvSideRail(
-    activeType: String?,
-    onHome: () -> Unit,
-    onMovies: () -> Unit,
-    onSeries: () -> Unit,
-    onSettings: () -> Unit,
-    settingsActive: Boolean = false,
-    /** Every screen's rail goes to Zap and to the Watchlist: no default, so
-     *  a screen cannot leave an item there that does nothing. */
-    onZap: () -> Unit,
-    zapActive: Boolean = false,
-    onWatchlist: () -> Unit,
-    watchlistActive: Boolean = false,
-    /** **more** or one of an addon's pages shows: **more** is current. */
-    moreActive: Boolean = false,
-    /** On the item of the screen you are on: where focus coming into the
-     *  rail lands - LEFT from the content - and what a screen opened from the
-     *  rail gives the focus to. Where no item is current - a page of an addon
-     *  that offers no page for **more** - it is on Home, which is always
-     *  there, so that a screen giving the rail the focus gives it to an item. */
-    activeFocus: FocusRequester = remember { FocusRequester() },
-) {
-    // Home is where you are only where no other item is: not in Settings,
-    // Zap or the Watchlist, which pass no type either.
-    // **more** is on the rail while the server offers a page and the app
-    // has a way to it; current while it or a page shows.
-    val onMore = LocalAddonMore.current
-    val moreShown = onMore != null && morePagesOffered()
-    val moreCurrent = moreActive && moreShown
-    val homeActive = activeType == null && !settingsActive && !zapActive && !watchlistActive && !moreActive
-    val anyActive = homeActive || activeType == "movie" || activeType == "series" || settingsActive || zapActive || watchlistActive || moreCurrent
-    // Flat canvas rail (#0D1117) with a 1dp #30363D right-edge divider and a
-    // logo-cell bottom divider — the chino-web / mobile SideRail (NOT an
-    // elevated #161B22 surface). 80dp wide incl. the divider, at the
-    // screen's left edge from its top edge to its bottom edge, as chino-web's
-    // sidebar ([Shell]); its items 16 dp inside it, room for a focused one's
-    // growth and ring. One group for the remote: coming into it, the focus
-    // lands on the screen's own item, never on the one nearest where it came
-    // from.
-    androidx.compose.foundation.layout.Row(
-        modifier = Modifier
-            .width(Shell.RailWidth)
-            .fillMaxHeight()
-            .background(ChinoBg)
-            .focusProperties { enter = { if (anyActive) activeFocus else FocusRequester.Default } }
-            .focusGroup(),
-    ) {
-        androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            // Logo cell: 64dp tall (= topbar height), in the screen's corner,
-            // with a bottom divider so it meets the topbar's bottom divider
-            // at the L corner.
-            androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxWidth().height(Shell.TopBarHeight)) {
-                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    LogoMark(sizeDp = 36)
-                }
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ChinoBorder))
-            }
-            androidx.compose.foundation.layout.Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                // Room between the items for a focused one's growth and ring.
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TvRailButton(icon = Lucide.House, label = "Home", isActive = homeActive, onClick = onHome, focusRequester = activeFocus.takeIf { homeActive || !anyActive })
-                TvRailButton(icon = Lucide.Film, label = "Movies", isActive = activeType == "movie", onClick = onMovies, focusRequester = activeFocus.takeIf { activeType == "movie" })
-                TvRailButton(icon = Lucide.Tv, label = "Series", isActive = activeType == "series", onClick = onSeries, focusRequester = activeFocus.takeIf { activeType == "series" })
-                // Watchlist hub — its entry (web/mobile parity). The top-bar
-                // bell is the notices', as on chino-web's header.
-                TvRailButton(icon = Lucide.Bookmark, label = "Watchlist", isActive = watchlistActive, onClick = onWatchlist, focusRequester = activeFocus.takeIf { watchlistActive })
-                TvRailButton(icon = Lucide.Zap, label = "Zap", isActive = zapActive, onClick = onZap, focusRequester = activeFocus.takeIf { zapActive })
-            }
-            androidx.compose.foundation.layout.Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (moreShown && onMore != null) {
-                    TvRailButton(
-                        icon = Lucide.Ellipsis,
-                        label = MORE,
-                        isActive = moreCurrent,
-                        onClick = onMore,
-                        focusRequester = activeFocus.takeIf { moreCurrent },
-                    )
-                }
-                TvRailButton(icon = Lucide.Settings, label = "Settings", isActive = settingsActive, onClick = onSettings, focusRequester = activeFocus.takeIf { settingsActive })
-            }
-        }
-        // Right-edge divider — full height, forms the L with the topbar divider.
-        Box(modifier = Modifier.fillMaxHeight().width(1.dp).background(ChinoBorder))
-    }
-}
-
-@Composable
-internal fun TvRailButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    focus: ItemFocus = rememberItemFocus(),
-    focusRequester: FocusRequester? = null,
-) {
-    // 48dp square (matches mobile RailButton): the active slot on a surface
-    // fill so it stands out against the rail, its icon in the accent. A nav
-    // item is a plain button in the focus style.
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .focusStyle(focus, FocusKind.Control, surface = if (isActive) ChinoSurface else Color.Transparent)
-            // Where you are, said to a screen reader as the marker shows it.
-            .semantics { selected = isActive }
-            .focusable()
-            .onKeyEvent { e ->
-                if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
-                    (e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                        e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ENTER)
-                ) {
-                    onClick(); true
-                } else false
-            }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (isActive) ChinoAccent else ChinoFocus.title(ChinoMuted, focus.focused),
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
-
-/** Top bar with inline search field + notices bell + account avatar.
- *  Visual parity with chino-web's Header (the bar above the catalogue):
- *  wide cosmetic search input on the left taking all remaining width, then
- *  the Lucide.Bell of the signed-in person's notices with its unread count
- *  (none at all while the server's portal-api does not answer — see
- *  NoticesBellCell), then the user's avatar on the far right. CENTER on the
- *  search field pushes SearchScreen rather than opening an inline
- *  dropdown — DPAD typing through a soft keyboard is impractical inside a
- *  56dp pill, and the dedicated screen gives the keyboard the room it needs.
- */
-@Composable
-internal fun TvTopBar(
-    onSearch: () -> Unit = {},
-    noticesBell: cloud.nalet.chino.tv.ui.notices.NoticesBell? = null,
-    activeAccount: cloud.nalet.chino.tv.data.auth.Account?,
-    onAccountClick: () -> Unit,
-    searchFocusRequester: FocusRequester? = null,
-    searchDownTarget: FocusRequester? = null,
-    // When provided, this replaces the cosmetic search bar with a live element
-    // (the Search screen passes its real text field here, web-parity: the
-    // search input lives in the header).
-    searchSlot: (@Composable () -> Unit)? = null,
-) {
-    // Flat canvas top bar (#0D1117) with a 1dp #30363D bottom divider —
-    // matches the mobile/web Header (not an elevated #161B22 surface). The
-    // 63dp row + 1dp divider = 64dp, aligning with the rail's logo cell; at
-    // the screen's top edge and out to its right edge, as chino-web's header
-    // ([Shell]), the search field, the bell and the avatar 16 dp inside it.
-    androidx.compose.foundation.layout.Column(
-        modifier = Modifier.fillMaxWidth().background(ChinoBg),
-    ) {
-        androidx.compose.foundation.layout.Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(Shell.TopBarHeight - 1.dp)
-                .padding(horizontal = Shell.Gutter),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Search fills the remaining width, capped at 576dp (web's
-            // max-w-xl), then a 24dp gap to the right cluster; bell + avatar
-            // the control gap apart - room for a focused one's grown ring,
-            // as between every two buttons on the TV.
-            if (searchSlot != null) {
-                Box(modifier = Modifier.widthIn(max = 576.dp).fillMaxWidth()) { searchSlot() }
-            } else {
-                TvSearchBar(
-                    modifier = Modifier.widthIn(max = 576.dp).fillMaxWidth(),
-                    onClick = onSearch,
-                    focusRequester = searchFocusRequester,
-                    downTarget = searchDownTarget,
-                )
-            }
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.padding(start = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ChinoFocus.ControlGap),
-            ) {
-                if (noticesBell != null && activeAccount != null) {
-                    cloud.nalet.chino.tv.ui.notices.NoticesBellCell(bell = noticesBell, account = activeAccount)
-                }
-                if (activeAccount != null) {
-                    AccountAvatarButton(account = activeAccount, onClick = onAccountClick)
-                } else {
-                    TvIconCell(icon = Lucide.User, contentDescription = "Account", onClick = onAccountClick)
-                }
-            }
-        }
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ChinoBorder))
-    }
-}
-
-/** Cosmetic search bar — wide pill with magnifying-glass icon + placeholder
- *  text. Receives DPAD focus; CENTER pushes SearchScreen. Mirrors
- *  chino-mobile's SearchField so the two clients have visual parity. */
-@Composable
-private fun TvSearchBar(
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-    focusRequester: FocusRequester? = null,
-    downTarget: FocusRequester? = null,
-) {
-    // A field to look at, as the live one on the search screen: a row in the
-    // focus style.
-    val focus = rememberItemFocus()
-    androidx.compose.foundation.layout.Row(
-        modifier = modifier
-            // Web/mobile search field: 42dp tall, square, surface fill, a 1dp
-            // border, the search glyph in fg-2. (CDP-verified via the mobile
-            // SearchField.)
-            .height(42.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            // DOWN from the search field goes to the hero Play (not a rail icon).
-            .then(
-                if (downTarget != null) {
-                    Modifier.focusProperties { down = downTarget }
-                } else Modifier,
-            )
-            .focusStyle(focus, FocusKind.Row, surface = ChinoSurface)
-            .border(1.dp, ChinoBorder, RectangleShape)
-            .focusable()
-            .onKeyEvent { e ->
-                if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
-                    (e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                        e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_ENTER)
-                ) {
-                    onClick(); true
-                } else false
-            }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(
-            imageVector = Lucide.Search,
-            contentDescription = null,
-            tint = ChinoText,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = "Search movies, shows…",
-            color = ChinoFocus.text(ChinoMuted, focus.focused),
-            fontSize = 16.sp,
-        )
-    }
-}
-
 /** Circular icon cell matching chino-mobile's IconCell — focusable, DPAD-
- *  selectable, brand-blue focus ring. Used for the notices bell in TvTopBar,
- *  a notice's Delete and the Watchlist MORE-view header actions; can host
- *  any single Lucide glyph. */
+ *  selectable, brand-blue focus ring. Used for a notice's Delete and the
+ *  Watchlist MORE-view header actions; can host any single Lucide glyph. */
 @Composable
 internal fun TvIconCell(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -1163,7 +954,6 @@ private fun HeroBanner(
     heroIndex: Int = 0,
     heroCount: Int = 0,
     playFocusRequester: FocusRequester? = null,
-    upTarget: FocusRequester? = null,
     /** On "see details": where BACK from the title's page gives the focus. */
     detailsFocus: FocusRequester? = null,
     onFocusWithin: (Boolean) -> Unit = {},
@@ -1173,7 +963,7 @@ private fun HeroBanner(
     // Black card with the backdrop anchored RIGHT (60% wide, cropped) and a
     // left black-to-transparent gradient over the image — the chino-web /
     // tablet HeroSection layout (CDP-verified in the mobile HeroContentWide).
-    // A gutter from the rail's line, the top bar's and the screen's right
+    // A gutter from the page's start, the screen's top and its right
     // edge, as chino-web's hero card.
     Box(
         modifier = Modifier
@@ -1264,16 +1054,11 @@ private fun HeroBanner(
             ChinoButton(
                 onClick = onPlay,
                 // Hero Play is the home's default focus target; requester is
-                // driven from LibraryContent so BACK from the player lands here.
-                // UP goes to the search bar (not a rail icon — the rail is
-                // reachable only via LEFT).
+                // driven from the home's frame so BACK from the player lands
+                // here. UP from it goes nowhere: nothing is above the hero.
                 modifier = Modifier
                     .then(
                         if (playFocusRequester != null) Modifier.focusRequester(playFocusRequester)
-                        else Modifier,
-                    )
-                    .then(
-                        if (upTarget != null) Modifier.focusProperties { up = upTarget }
                         else Modifier,
                     ),
                 // Filled: its fill stays on focus, the ring around it.
@@ -1289,8 +1074,7 @@ private fun HeroBanner(
             ChinoButton(
                 onClick = onMoreInfo,
                 modifier = Modifier
-                    .then(if (detailsFocus != null) Modifier.focusRequester(detailsFocus) else Modifier)
-                    .then(if (upTarget != null) Modifier.focusProperties { up = upTarget } else Modifier),
+                    .then(if (detailsFocus != null) Modifier.focusRequester(detailsFocus) else Modifier),
             ) {
                 Icon(Lucide.Info, contentDescription = null, modifier = Modifier.size(20.dp))
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
@@ -1756,30 +1540,5 @@ private fun CardActionRow(
 private fun CenterText(text: String) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(text = text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** The active account's avatar in the top bar: a square button, the focus
- *  style's ring square around it, where chino-web has its account menu. */
-@Composable
-private fun AccountAvatarButton(
-    account: cloud.nalet.chino.tv.data.auth.Account,
-    onClick: () -> Unit,
-) {
-    // A button: the avatar is its face. One focus target, the clickable — a
-    // focusable() before it was a second one that took the first OK.
-    val focus = rememberItemFocus()
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .focusStyle(focus, FocusKind.Control)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        cloud.nalet.chino.tv.ui.auth.Avatar(
-            displayName = account.displayName,
-            email = account.email,
-            size = 36.dp,
-        )
     }
 }

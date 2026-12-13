@@ -629,7 +629,7 @@ class WatchlistByKindTest {
         show(on = false)
         // The rail's item of this screen: where the focus coming into the
         // rail lands.
-        val rail = hasContentDescription("Watchlist") and hasClickAction()
+        val rail = hasContentDescription("watchlist") and hasClickAction()
         compose.onNode(rail).performSemanticsAction(SemanticsActions.RequestFocus)
         compose.waitForIdle()
         compose.onNode(isFocused()).assert(rail)

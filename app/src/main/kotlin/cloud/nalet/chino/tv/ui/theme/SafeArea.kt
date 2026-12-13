@@ -29,44 +29,33 @@ import androidx.tv.material3.MaterialTheme
 import kotlin.math.abs
 
 /**
- * The shell's layout, as chino-web's (the reference): no margin round the
- * screen. The rail stands at the screen's left edge, from its top edge to its
- * bottom edge, the top bar at its top edge, the logo in the corner between
- * them; a page's content starts a [Gutter] in from the rail's line and the
- * top bar's, and keeps one from the screen's right edge and, where it comes
- * to an end, its bottom edge. Its lists scroll out to the right and bottom
- * edges, and a row runs to the right edge ([runToScreenEnd]).
+ * The shell's layout: no margin round the screen. The rail stands at the
+ * screen's left edge, from its top edge to its bottom edge, and the page
+ * starts beside it (the frame, 2.C7); a page's content starts a [Gutter] in
+ * from the page's start and the screen's top, and keeps one from the
+ * screen's right edge and, where it comes to an end, its bottom edge. Its
+ * lists scroll out to the right and bottom edges, and a row runs to the
+ * right edge ([runToScreenEnd]).
  *
  * What takes focus keeps the room its ring and growth need from every edge,
- * so no ring is ever cut: the rail's items sit 16 dp inside the rail, the
- * top bar's controls 16 dp inside the bar, a shelf's cards a gutter in with
- * the shelf's room for the ring round them ([shelfRoom] - as wide as the
- * gutter), and a focused item is brought into view clear of a list's edge
+ * so no ring is ever cut: a shelf's cards a gutter in with the shelf's room
+ * for the ring round them ([shelfRoom] - as wide as the gutter), and a
+ * focused item is brought into view clear of a list's edge
  * ([ScrollsClearOfEdges]) - in a list that sets no way of its own at the
  * TV's pivot, 30 % down it, settled to the pixel ([SettledBringIntoView]).
  *
- * The lengths are the TV's own, in this app's dp: the rail 80 wide, the top
- * bar 64 high, as chino-web's are in its px. The pictures that fill the
- * screen - the player, a trailer, Zap - keep the TV's [SafeArea] for their
- * controls instead.
+ * The pictures that fill the screen - the player, a trailer, Zap - keep the
+ * TV's [SafeArea] for their controls instead.
  */
 object Shell {
-    /** The rail's width, its line at its right edge included (TvSideRail). */
-    val RailWidth: Dp = 80.dp
-
-    /** The top bar's height, its line at its bottom included (TvTopBar) -
-     *  the logo cell's in the rail too. */
-    val TopBarHeight: Dp = 64.dp
-
-    /** Between a page's content and the rail's line, the top bar's line, the
-     *  screen's right edge and its bottom edge: chino-web's 16. */
+    /** Between a page's content and the page's start, the screen's top, its
+     *  right edge and its bottom edge: chino-web's 16. */
     val Gutter: Dp = 16.dp
 
-    /** Where a page's content starts, beside the rail and below the top bar
-     *  a gutter in: a title's page, which has neither, starts its poster and
-     *  title there too, where Home's hero starts. */
-    val ContentStart: Dp = RailWidth + Gutter
-    val ContentTop: Dp = TopBarHeight + Gutter
+    /** Where a title's page, which has no frame yet, starts its poster and
+     *  title: 96 in, 80 down. */
+    val ContentStart: Dp = 96.dp
+    val ContentTop: Dp = 80.dp
 }
 
 /**

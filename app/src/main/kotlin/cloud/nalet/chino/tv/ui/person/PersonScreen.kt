@@ -5,6 +5,7 @@ import cloud.nalet.chino.tv.ui.frame.RailItem
 import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
+import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.scrim
 import cloud.nalet.chino.tv.ui.theme.ChinoButton
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
@@ -73,7 +74,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Person / Filmography surface, chino-web's PersonPage on a TV. Rail +
- * top-bar shell (parity with Browse / Search); a header with the portrait
+ * frame (parity with Browse / Search); a header with the portrait
  * (initials without one), the name, the credit count, what the catalog knows
  * — known for, born (with the age) and where, died — and the biography, cut
  * to a few lines with a "Read more" that opens it whole; then a focusable
@@ -104,8 +105,10 @@ fun PersonScreen(
     // True while the whole biography is up over the page; BACK closes it.
     var readingBiography by remember { mutableStateOf(false) }
     val readMoreFocus = remember { FocusRequester() }
+    // The focus: on the page's first item as it arrives, on the rail while
+    // the person loads - unless the person moved it there meanwhile.
+    val held = rememberHeldFocus()
     ChinoPage {
-        Box(modifier = Modifier.fillMaxSize()) {
             TvFrame(
                 current = null,
                 nav = FrameNav(
@@ -120,6 +123,24 @@ fun PersonScreen(
                     noticesBell = noticesBell,
                 ),
                 activeAccount = activeAccount,
+                held = held,
+                loading = state is PersonUiState.Loading,
+                shows = state::class,
+                overlay = {
+                    val ready = state as? PersonUiState.Ready
+                    val biography = ready?.biography
+                    if (readingBiography && biography != null) {
+                        BiographyPanel(
+                            name = ready.name,
+                            text = biography,
+                            onDismiss = {
+                                readingBiography = false
+                                // Back to the control that opened it, not the rail.
+                                runCatching { readMoreFocus.requestFocus() }
+                            },
+                        )
+                    }
+                },
             ) {
                     when (val s = state) {
                         PersonUiState.Loading -> Centered("Loading…")
@@ -131,6 +152,7 @@ fun PersonScreen(
                             onRetry = viewModel::load,
                             what = "this person",
                             onBack = onBack,
+                            focusFirst = false,
                         )
                         is PersonUiState.Ready -> Filmography(
                             watchlist = watchlist,
@@ -141,20 +163,6 @@ fun PersonScreen(
                         )
                     }
                 }
-            val ready = state as? PersonUiState.Ready
-            val biography = ready?.biography
-            if (readingBiography && biography != null) {
-                BiographyPanel(
-                    name = ready.name,
-                    text = biography,
-                    onDismiss = {
-                        readingBiography = false
-                        // Back to the control that opened it, not the rail.
-                        runCatching { readMoreFocus.requestFocus() }
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -167,7 +175,7 @@ private fun Filmography(
     readMoreFocus: FocusRequester,
     onReadBiography: () -> Unit,
 ) {
-    // From the rail's line and the top bar's to the screen's right and bottom
+    // From the page's start and the screen's top to its right and bottom
     // edges, the titles that scroll by shown to them; the content a gutter
     // in from each, as chino-web's.
     LazyVerticalGrid(

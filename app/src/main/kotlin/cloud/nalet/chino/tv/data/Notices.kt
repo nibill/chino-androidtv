@@ -105,9 +105,6 @@ fun badgeText(unread: Int): String = when {
     else -> unread.toString()
 }
 
-/** What the bell is called to a screen reader. */
-fun bellLabel(unread: Int): String = if (unread > 0) "Notices, $unread unread" else "Notices"
-
 /** Whom a notice is from: its addon's title, else its key. */
 fun fromText(n: Notice): String = n.addonTitle.trim().ifEmpty { n.addon.ifEmpty { "An addon" } }
 

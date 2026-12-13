@@ -55,14 +55,14 @@ import cloud.nalet.chino.tv.ui.theme.ChinoBorder
 import cloud.nalet.chino.tv.ui.theme.ChinoMuted
 import cloud.nalet.chino.tv.ui.theme.ChinoSurface
 import cloud.nalet.chino.tv.ui.theme.LoadError
+import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.Shell
 import coil.compose.AsyncImage
 
 /**
  * The TV Profile surface — the watch-history view (chino-web's ProfilePage /
  * chino-mobile's ProfileScreen parity), reached from the Settings Account
- * section. Integrated into the standard app shell (rail + top bar) like every
- * other destination.
+ * section. In the frame, as every other destination.
  *
  * Renders the active account's identity (avatar + name + email from the OIDC
  * userinfo claims persisted on the [Account]) above a COMPACT watch-history
@@ -88,6 +88,9 @@ fun ProfileScreen(
     activeAccount: Account? = null,
 ) {
     val state by viewModel.state.collectAsState()
+    // The focus: on the page's first item as it arrives, on the rail while
+    // the account loads - unless the person moved it there meanwhile.
+    val held = rememberHeldFocus()
     ChinoPage {
         TvFrame(
             current = RailItem.Settings,
@@ -103,6 +106,9 @@ fun ProfileScreen(
                 noticesBell = noticesBell,
             ),
             activeAccount = activeAccount,
+            held = held,
+            loading = state is ProfileUiState.Loading,
+            shows = state::class,
         ) {
                 when (val s = state) {
                     ProfileUiState.Loading -> Centered("Loading your account…")
@@ -110,6 +116,7 @@ fun ProfileScreen(
                         title = "couldn't load your watch history",
                         failure = s.failure,
                         onRetry = viewModel::load,
+                        focusFirst = false,
                     )
                     is ProfileUiState.Ready -> ReadyContent(
                         state = s,
@@ -127,7 +134,7 @@ private fun ReadyContent(
     activeAccount: Account?,
     onItemSelected: (String) -> Unit,
 ) {
-    // From the rail's line and the top bar's to the screen's right and bottom
+    // From the page's start and the screen's top to its right and bottom
     // edges; the account and its history a gutter in from each, as
     // chino-web's page.
     LazyColumn(

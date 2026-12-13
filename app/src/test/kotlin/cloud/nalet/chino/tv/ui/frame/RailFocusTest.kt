@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -52,7 +51,7 @@ import org.robolectric.annotation.GraphicsMode
  * key one thing has the focus, and the rail is open if and only if that
  * thing is in it. Left opens it onto the current item; Up and Down move in
  * it; Right and Back close it, back to the page item that had the focus;
- * OK acts once however long it is held. No screen has this frame yet.
+ * OK acts once however long it is held.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -487,22 +486,19 @@ class RailFocusTest {
     }
 
     @Test
-    fun `2_C7 TvFrame draws this rail only with the switch on, and its items lead where the screen says`() {
+    fun `2_C7 TvFrame draws this rail, gives the page its first focus, and its items lead where the screen says`() {
         val nav = FrameNav(onWatchlist = { opened += RailItem.Watchlist })
         compose.setContent {
             ChinoTvTheme {
                 Remote()
-                CompositionLocalProvider(LocalTvRail provides true) {
-                    TvFrame(current = RailItem.Movies, nav = nav, activeAccount = alex, pageFocus = first) {
-                        CardRow(0)
-                    }
+                TvFrame(current = RailItem.Movies, nav = nav, activeAccount = alex, held = rememberHeldFocus(), pageFocus = first) {
+                    CardRow(0)
                 }
             }
         }
         settle()
-        compose.runOnIdle { first.requestFocus() }
-        settle()
         check()
+        assertFocus("row 0 card 0")
         press(NativeKeyEvent.KEYCODE_DPAD_LEFT)
         assertFocus("movies")
         press(NativeKeyEvent.KEYCODE_DPAD_DOWN)

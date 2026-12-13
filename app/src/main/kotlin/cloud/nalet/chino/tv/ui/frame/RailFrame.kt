@@ -3,6 +3,7 @@ package cloud.nalet.chino.tv.ui.frame
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -48,16 +48,10 @@ import cloud.nalet.chino.tv.ui.theme.tvDp
  *   it does nothing. The app is never left from an open rail.
  * - An item that goes while it has the focus hands it to the next item
  *   below it, else the one above, and the rail stays open.
- *
- * Behind [LocalTvRail], which no screen turns on yet.
  */
 
-/** Whether the frame draws the new rail (2.C7) in place of the old rail and
- *  top bar. Off on every screen until they all move to it. */
-internal val LocalTvRail = staticCompositionLocalOf { false }
-
 /** Where the page starts: 28 dp right of the closed rail. */
-private val PageStart = tvDp(132f)
+internal val PageStart = tvDp(132f)
 
 /** What the frame remembers between keys, read and written as the keys go,
  *  outside the composition. */
@@ -99,7 +93,12 @@ private class RailKeys {
  * focus, [pageFirst], so the view starts over at its top.
  *
  * [railFocus] is on the item the rail opens onto: where a screen with
- * nothing to focus yet holds the focus, which opens the rail.
+ * nothing to focus yet holds the focus, which opens the rail. [page] is on
+ * the page: asked for the focus, its first item takes it. [overlay] lies
+ * over the page and the rail: a dialog, the card's menu. [railEntry] is the
+ * rail's way in for a page control whose Left is set to it: that Left opens
+ * the rail as a fresh Left from the page's edge does, a held Left's repeat
+ * not.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -112,11 +111,13 @@ internal fun RailFrame(
     modifier: Modifier = Modifier,
     railFocus: FocusRequester = remember { FocusRequester() },
     pageFirst: FocusRequester? = null,
+    page: FocusRequester = remember { FocusRequester() },
+    railEntry: FocusRequester = remember { FocusRequester() },
+    overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val keys = remember { RailKeys() }
     val requesters = remember { RailItem.entries.associateWith { FocusRequester() } }
-    val page = remember { FocusRequester() }
     var open by remember { mutableStateOf(false) }
     // What Back does on this screen: something in the app takes it, or it
     // leaves the app.
@@ -198,6 +199,7 @@ internal fun RailFrame(
                     }
                     open = it.hasFocus
                 }
+                .focusRequester(railEntry)
                 .focusProperties {
                     // Of the arrows only a fresh Left comes in, onto the
                     // current item. A screen that holds the focus on an item
@@ -254,6 +256,7 @@ internal fun RailFrame(
                     .onFocusChanged { if (it.isFocused) keys.focusedItem = item }
             },
         )
+        overlay()
     }
 }
 

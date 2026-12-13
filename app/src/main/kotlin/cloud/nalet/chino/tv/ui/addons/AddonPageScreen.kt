@@ -94,7 +94,6 @@ import cloud.nalet.chino.tv.ui.theme.HeldFocus
 import cloud.nalet.chino.tv.ui.theme.Shell
 import cloud.nalet.chino.tv.ui.theme.causeSentence
 import cloud.nalet.chino.tv.ui.theme.focusStyle
-import cloud.nalet.chino.tv.ui.theme.holdsFocus
 import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
@@ -133,23 +132,28 @@ private class PageOverlay {
 }
 
 /** The frame of **more** and of a page: the rail, **more** current on it -
- *  its item takes [railFocus] - and the top bar, [content] beside and
- *  under them, and [overlay] over them all. [held] keeps its focus. */
+ *  its item takes [railFocus] - [content] beside it, and [overlay] over
+ *  them all. [held] keeps its focus; the screen gives it itself. */
 @Composable
 private fun AddonFrame(
     nav: FrameNav,
     activeAccount: Account?,
     railFocus: FocusRequester,
     overlay: PageOverlay? = null,
-    held: HeldFocus? = null,
+    held: HeldFocus,
     content: @Composable () -> Unit,
 ) {
     ChinoPage {
-        Box(modifier = Modifier.fillMaxSize().then(if (held != null) Modifier.holdsFocus(held) else Modifier)) {
-            TvFrame(current = RailItem.More, nav = nav, activeAccount = activeAccount, railFocus = railFocus) {
-                Box(modifier = Modifier.fillMaxSize()) { content() }
-            }
-            overlay?.content?.invoke(this)
+        TvFrame(
+            current = RailItem.More,
+            nav = nav,
+            activeAccount = activeAccount,
+            held = held,
+            railFocus = railFocus,
+            givesFocus = false,
+            overlay = { overlay?.content?.invoke(this) },
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) { content() }
         }
     }
 }

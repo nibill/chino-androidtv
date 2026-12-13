@@ -93,6 +93,7 @@ import cloud.nalet.chino.tv.ui.theme.FocusKind
 import cloud.nalet.chino.tv.ui.theme.focusStyle
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.LoadError
+import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.Shell
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
@@ -147,8 +148,10 @@ fun WatchlistScreen(
             opener = null
         }
     }
+    // The focus: on the page's first item as it arrives, on the rail while
+    // the lists load - unless the person moved it there meanwhile.
+    val held = rememberHeldFocus()
     ChinoPage {
-        Box(modifier = Modifier.fillMaxSize()) {
             TvFrame(
                 current = RailItem.Watchlist,
                 nav = FrameNav(
@@ -163,6 +166,36 @@ fun WatchlistScreen(
                     noticesBell = noticesBell,
                 ),
                 activeAccount = activeAccount,
+                held = held,
+                loading = state is WatchlistUiState.Loading,
+                shows = state::class,
+                overlay = {
+                    when (val ov = overlay) {
+                        null -> Unit
+                        ListOverlay.Create -> NameDialog(
+                            title = "new list",
+                            initial = "",
+                            onSubmit = { name -> if (name.isNotBlank()) viewModel.createList(name); overlay = null },
+                            onDismiss = { overlay = null },
+                        )
+                        is ListOverlay.Rename -> NameDialog(
+                            title = "rename list",
+                            initial = ov.list.name,
+                            onSubmit = { name -> if (name.isNotBlank()) viewModel.renameList(ov.list.id, name); overlay = null },
+                            onDismiss = { overlay = null },
+                        )
+                        is ListOverlay.Delete -> ConfirmDeleteListDialog(
+                            list = ov.list,
+                            onConfirm = {
+                                opener = null
+                                focusHub = true
+                                viewModel.deleteList(ov.list.id)
+                                overlay = null
+                            },
+                            onDismiss = { overlay = null },
+                        )
+                    }
+                },
             ) {
                     when (val s = state) {
                         WatchlistUiState.Loading -> Centered("Loading your lists…")
@@ -170,6 +203,7 @@ fun WatchlistScreen(
                             title = "couldn't load your watchlists",
                             failure = s.failure,
                             onRetry = { viewModel.refresh() },
+                            focusFirst = false,
                         )
                         is WatchlistUiState.Ready -> {
                             val openList = s.lists.firstOrNull { it.id == openListId }
@@ -212,33 +246,6 @@ fun WatchlistScreen(
                         }
                     }
                 }
-
-            when (val ov = overlay) {
-                null -> Unit
-                ListOverlay.Create -> NameDialog(
-                    title = "new list",
-                    initial = "",
-                    onSubmit = { name -> if (name.isNotBlank()) viewModel.createList(name); overlay = null },
-                    onDismiss = { overlay = null },
-                )
-                is ListOverlay.Rename -> NameDialog(
-                    title = "rename list",
-                    initial = ov.list.name,
-                    onSubmit = { name -> if (name.isNotBlank()) viewModel.renameList(ov.list.id, name); overlay = null },
-                    onDismiss = { overlay = null },
-                )
-                is ListOverlay.Delete -> ConfirmDeleteListDialog(
-                    list = ov.list,
-                    onConfirm = {
-                        opener = null
-                        focusHub = true
-                        viewModel.deleteList(ov.list.id)
-                        overlay = null
-                    },
-                    onDismiss = { overlay = null },
-                )
-            }
-        }
     }
 }
 
@@ -289,7 +296,7 @@ private fun HubContent(
             arrangement.refocus = false
         }
     }
-    // From the rail's line and the top bar's to the screen's right and
+    // From the page's start and the screen's top to its right and
     // bottom edges, as chino-web's page: the shelves run to the right edge,
     // the content a gutter in.
     Column(

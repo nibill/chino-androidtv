@@ -49,8 +49,6 @@ import cloud.nalet.chino.tv.ui.detail.PlayButton
 import cloud.nalet.chino.tv.ui.library.FilterChip
 import cloud.nalet.chino.tv.ui.library.PosterCard
 import cloud.nalet.chino.tv.ui.library.RatingBadge
-import cloud.nalet.chino.tv.ui.library.TvRailButton
-import cloud.nalet.chino.tv.ui.notices.BellWithCount
 import cloud.nalet.chino.tv.ui.player.ControlIconButton
 import cloud.nalet.chino.tv.ui.player.PlayerBottomChrome
 import cloud.nalet.chino.tv.ui.player.SpeedPanel
@@ -203,9 +201,6 @@ class FocusScreenshotTest {
     @Test fun chipFocused() = shot("focus_chip_focused", focus = 1) { Chips(focus = it) }
     @Test fun filledChipFocused() = shot("focus_chip_filled_focused", focus = 0) { Chips(focus = it) }
 
-    @Test fun navAtRest() = shot("focus_nav_rest") { Nav(focus = null) }
-    @Test fun navFocused() = shot("focus_nav_focused", focus = 1) { Nav(focus = it) }
-
     // Settings' audio language: a row with the language set, focused, the
     // text under it; and the subtitle language's menu of one choice, the
     // server's languages by the player's names, German picked.
@@ -225,7 +220,7 @@ class FocusScreenshotTest {
 
     // A label or an icon on a filled colour is the page's colour: the
     // detail's actions with every toggle on, and the liked one focused, its
-    // fill kept; the badges on cards, the hero's rating and the bell's count.
+    // fill kept; the badges on cards and the hero's rating.
     // Off, the toggles' icons outlined on the plain surface.
     @Test fun filledActionsAtRest() = shot("fills_detail_actions_rest") { Actions(on = true) }
     @Test fun filledActionFocused() = shot("fills_detail_actions_focused", focusLabel = "liked") { Actions(on = true) }
@@ -380,26 +375,6 @@ class FocusScreenshotTest {
         Row(horizontalArrangement = Arrangement.spacedBy(ChinoFocus.Room)) {
             listOf("all genres", "Drama", "Comedy", "Documentary").forEachIndexed { i, label ->
                 Box(Modifier.requester(focus, i)) { FilterChip(label = label, active = i == 0, onClick = {}) }
-            }
-        }
-    }
-
-    @Composable
-    private fun Nav(focus: Pair<Int, FocusRequester>?) {
-        // The side rail: Home is where you are.
-        Column(
-            Modifier.width(80.dp).background(ChinoBg).padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            listOf(
-                Triple(Lucide.House, "Home", true),
-                Triple(Lucide.Film, "Movies", false),
-                Triple(Lucide.Tv, "Series", false),
-                Triple(Lucide.Bookmark, "Watchlist", false),
-            ).forEachIndexed { i, (icon, label, active) ->
-                Box(Modifier.requester(focus, i)) {
-                    TvRailButton(icon = icon, label = label, isActive = active, onClick = {})
-                }
             }
         }
     }
@@ -581,8 +556,9 @@ class FocusScreenshotTest {
     @Composable
     private fun Badges() {
         // A browse card saved (blue) and watched (green), a Home shelf's
-        // poster saved and watched too - the same marks on every card - the
-        // hero's rating (blue) and the bell's unread count (blue).
+        // poster saved and watched too - the same marks on every card - and
+        // the hero's rating (blue). The bell's count is the rail's
+        // (RailTest).
         Row(horizontalArrangement = Arrangement.spacedBy(ChinoFocus.Room), verticalAlignment = Alignment.Top) {
             PosterGridCard(
                 item = posters[0].copy(watchedAt = "2026-10-01T20:00:00Z"),
@@ -597,10 +573,7 @@ class FocusScreenshotTest {
                 onItemSelected = {},
                 saved = true,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                RatingBadge(rating = 7.4)
-                BellWithCount(unread = 3, onClick = {})
-            }
+            RatingBadge(rating = 7.4)
         }
     }
 
