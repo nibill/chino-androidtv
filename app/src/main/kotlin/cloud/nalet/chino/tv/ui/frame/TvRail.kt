@@ -1,6 +1,5 @@
 package cloud.nalet.chino.tv.ui.frame
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -33,6 +32,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +55,7 @@ import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.data.badgeText
 import cloud.nalet.chino.tv.ui.auth.Avatar
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
+import cloud.nalet.chino.tv.ui.theme.ChinoFocus
 import cloud.nalet.chino.tv.ui.theme.ChinoBg
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
@@ -77,6 +78,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.Tv
+import com.composables.icons.lucide.User
 import com.composables.icons.lucide.Zap
 
 /*
@@ -127,7 +129,8 @@ private val NameGap = tvDp(12f)
 private val LabelSize = tvSp(14f)
 private val BadgeSize = tvSp(10f)
 
-/** The open rail opens and closes in the design system's TV focus time. */
+/** The open rail opens and closes in the design system's TV focus time,
+ *  easing out as its focus does. */
 private const val OPEN_MILLIS = 150
 
 /** The open rail's width for names of which the longest is [longestLabel]
@@ -172,7 +175,7 @@ fun TvRail(
     val openWidth = openRailWidth(longest)
     val width by animateDpAsState(
         targetValue = if (open) openWidth else RailClosedWidth,
-        animationSpec = tween(OPEN_MILLIS, easing = FastOutSlowInEasing),
+        animationSpec = tween(OPEN_MILLIS, easing = ChinoFocus.SettleEasing),
         label = "rail",
     )
     val rowWidth = width - ColumnStart - RowEnd
@@ -283,7 +286,7 @@ private fun RailRow(
 ) {
     val lit = current || focus.focused
     val currentWord = stringResource(R.string.frame_tv_rail_current)
-    val said = if (item == RailItem.Notifications && unread > 0) stringResource(R.string.frame_tv_bell_unread, unread) else label
+    val said = if (item == RailItem.Notifications && unread > 0) pluralStringResource(R.plurals.frame_tv_bell_unread, unread, unread) else label
     Row(
         modifier = modifier
             .width(width)
@@ -348,7 +351,8 @@ private fun Badge(unread: Int, modifier: Modifier) {
 
 /** The avatar's row: the 32-dp square centred in the 40-dp cell, the
  *  account's name 12 dp after it where the rail is open - on two lines
- *  rather than cut. A screen reader hears the account's name (2.C9). */
+ *  rather than cut. A screen reader hears the account's name (2.C9). With
+ *  no account it is a person's icon, as an item's, named "Account". */
 @Composable
 private fun AvatarRow(
     account: Account?,
@@ -358,7 +362,7 @@ private fun AvatarRow(
     modifier: Modifier,
     focus: ItemFocus = rememberItemFocus(),
 ) {
-    val name = account?.displayName.orEmpty()
+    val name = account?.displayName ?: stringResource(R.string.frame_tv_rail_account)
     Row(
         modifier = modifier
             .width(width)
@@ -374,9 +378,13 @@ private fun AvatarRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.size(Cell), contentAlignment = Alignment.Center) {
-            Avatar(displayName = name, email = account?.email.orEmpty(), size = AvatarSize)
+            if (account != null) {
+                Avatar(displayName = name, email = account.email, size = AvatarSize)
+            } else {
+                Icon(imageVector = Lucide.User, contentDescription = null, tint = if (focus.focused) ChinoFg else ChinoMuted, modifier = Modifier.size(Icon))
+            }
         }
-        if (open) {
+        if (open && account != null) {
             Text(
                 text = name,
                 color = ChinoFg,

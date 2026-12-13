@@ -47,7 +47,12 @@
     <string name="frame_tv_rail_notifications">notifications</string>
     <string name="frame_tv_rail_settings">settings</string>
     <!-- The bell with unread notifications, for a screen reader: "notifications, 2 unread". -->
-    <string name="frame_tv_bell_unread">notifications, %1$d unread</string>
+    <plurals name="frame_tv_bell_unread">
+        <item quantity="one">notifications, %1$d unread</item>
+        <item quantity="other">notifications, %1$d unread</item>
+    </plurals>
+    <!-- The avatar's row while no account is signed in, for a screen reader. -->
+    <string name="frame_tv_rail_account">Account</string>
     <!-- The current item's state, for a screen reader. -->
     <string name="frame_tv_rail_current">current page</string>
 </resources>
