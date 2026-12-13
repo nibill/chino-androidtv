@@ -384,7 +384,7 @@ class AppContainer internal constructor(
     val contributions: ContributionsStore by contributionsLazy
 
     /** The signed-in person's notices — what addons told them — for the bell
-     *  on every framed screen's rail and the Notices screen. Like [telemetry] it gets the
+     *  in every top bar and the Notices screen. Like [telemetry] it gets the
      *  API only [onceConnected], and only the bell, on screens that exist once
      *  signed in, asks it for notices: building it (the NavHost hands it to
      *  the bell at the first frame, a fresh install included) builds no API

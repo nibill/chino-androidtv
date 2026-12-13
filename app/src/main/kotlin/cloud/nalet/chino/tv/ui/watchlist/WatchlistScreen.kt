@@ -1,8 +1,5 @@
 package cloud.nalet.chino.tv.ui.watchlist
 
-import cloud.nalet.chino.tv.ui.frame.TvFrame
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.scrim
@@ -80,6 +77,8 @@ import cloud.nalet.chino.tv.data.model.Item
 import cloud.nalet.chino.tv.data.model.episodeCode
 import cloud.nalet.chino.tv.ui.browse.PosterGridCard
 import cloud.nalet.chino.tv.ui.library.SeeAllCard
+import cloud.nalet.chino.tv.ui.library.TvSideRail
+import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
 import cloud.nalet.chino.tv.ui.theme.ChinoBg
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
@@ -93,7 +92,6 @@ import cloud.nalet.chino.tv.ui.theme.FocusKind
 import cloud.nalet.chino.tv.ui.theme.focusStyle
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.LoadError
-import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.Shell
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
@@ -148,62 +146,32 @@ fun WatchlistScreen(
             opener = null
         }
     }
-    // The focus: on the page's first item as it arrives, on the rail while
-    // the lists load - unless the person moved it there meanwhile.
-    val held = rememberHeldFocus()
     ChinoPage {
-            TvFrame(
-                current = RailItem.Watchlist,
-                nav = FrameNav(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                TvSideRail(
+                    activeType = "watchlist",
                     onHome = onHomeNav,
                     onMovies = onMoviesNav,
                     onSeries = onSeriesNav,
-                    onWatchlist = onWatchlist,
-                    onZap = onZapNav,
                     onSettings = onSettings,
-                    onSearch = onSearch,
-                    onAccountClick = onAccountClick,
-                    noticesBell = noticesBell,
-                ),
-                activeAccount = activeAccount,
-                held = held,
-                loading = state is WatchlistUiState.Loading,
-                shows = state::class,
-                overlay = {
-                    when (val ov = overlay) {
-                        null -> Unit
-                        ListOverlay.Create -> NameDialog(
-                            title = "new list",
-                            initial = "",
-                            onSubmit = { name -> if (name.isNotBlank()) viewModel.createList(name); overlay = null },
-                            onDismiss = { overlay = null },
-                        )
-                        is ListOverlay.Rename -> NameDialog(
-                            title = "rename list",
-                            initial = ov.list.name,
-                            onSubmit = { name -> if (name.isNotBlank()) viewModel.renameList(ov.list.id, name); overlay = null },
-                            onDismiss = { overlay = null },
-                        )
-                        is ListOverlay.Delete -> ConfirmDeleteListDialog(
-                            list = ov.list,
-                            onConfirm = {
-                                opener = null
-                                focusHub = true
-                                viewModel.deleteList(ov.list.id)
-                                overlay = null
-                            },
-                            onDismiss = { overlay = null },
-                        )
-                    }
-                },
-            ) {
+                    onZap = onZapNav,
+                    onWatchlist = onWatchlist,
+                    watchlistActive = true,
+                )
+                Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                    TvTopBar(
+                        onSearch = onSearch,
+                        noticesBell = noticesBell,
+                        activeAccount = activeAccount,
+                        onAccountClick = onAccountClick,
+                    )
                     when (val s = state) {
                         WatchlistUiState.Loading -> Centered("Loading your lists…")
                         is WatchlistUiState.Error -> LoadError(
                             title = "couldn't load your watchlists",
                             failure = s.failure,
                             onRetry = { viewModel.refresh() },
-                            focusFirst = false,
                         )
                         is WatchlistUiState.Ready -> {
                             val openList = s.lists.firstOrNull { it.id == openListId }
@@ -246,6 +214,34 @@ fun WatchlistScreen(
                         }
                     }
                 }
+            }
+
+            when (val ov = overlay) {
+                null -> Unit
+                ListOverlay.Create -> NameDialog(
+                    title = "new list",
+                    initial = "",
+                    onSubmit = { name -> if (name.isNotBlank()) viewModel.createList(name); overlay = null },
+                    onDismiss = { overlay = null },
+                )
+                is ListOverlay.Rename -> NameDialog(
+                    title = "rename list",
+                    initial = ov.list.name,
+                    onSubmit = { name -> if (name.isNotBlank()) viewModel.renameList(ov.list.id, name); overlay = null },
+                    onDismiss = { overlay = null },
+                )
+                is ListOverlay.Delete -> ConfirmDeleteListDialog(
+                    list = ov.list,
+                    onConfirm = {
+                        opener = null
+                        focusHub = true
+                        viewModel.deleteList(ov.list.id)
+                        overlay = null
+                    },
+                    onDismiss = { overlay = null },
+                )
+            }
+        }
     }
 }
 
@@ -296,7 +292,7 @@ private fun HubContent(
             arrangement.refocus = false
         }
     }
-    // From the page's start and the screen's top to its right and
+    // From the rail's line and the top bar's to the screen's right and
     // bottom edges, as chino-web's page: the shelves run to the right edge,
     // the content a gutter in.
     Column(

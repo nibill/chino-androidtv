@@ -79,9 +79,9 @@ import cloud.nalet.chino.tv.data.api.kindOfStatus
 import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.ui.library.CardAction
 import cloud.nalet.chino.tv.ui.library.CardActionsMenu
-import cloud.nalet.chino.tv.ui.frame.FrameNav
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.TvFrame
+import cloud.nalet.chino.tv.ui.library.TvSideRail
+import cloud.nalet.chino.tv.ui.library.TvTopBar
+import cloud.nalet.chino.tv.ui.notices.NoticesBell
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoFocus
 import cloud.nalet.chino.tv.ui.theme.ChinoMonoFamily
@@ -94,6 +94,7 @@ import cloud.nalet.chino.tv.ui.theme.HeldFocus
 import cloud.nalet.chino.tv.ui.theme.Shell
 import cloud.nalet.chino.tv.ui.theme.causeSentence
 import cloud.nalet.chino.tv.ui.theme.focusStyle
+import cloud.nalet.chino.tv.ui.theme.holdsFocus
 import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
@@ -121,6 +122,19 @@ import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
  * **more** (19.12).
  */
 
+/** Where the frame's items lead: the rail's, the top bar's. */
+class FrameNav(
+    val onHome: () -> Unit = {},
+    val onMovies: () -> Unit = {},
+    val onSeries: () -> Unit = {},
+    val onWatchlist: () -> Unit = {},
+    val onZap: () -> Unit = {},
+    val onSettings: () -> Unit = {},
+    val onSearch: () -> Unit = {},
+    val onAccountClick: () -> Unit = {},
+    val noticesBell: NoticesBell? = null,
+)
+
 /** The timers a page waits on for its list: the app's, or a test's clock. */
 internal val LocalPageTimers = staticCompositionLocalOf<Timers?> { null }
 
@@ -132,28 +146,42 @@ private class PageOverlay {
 }
 
 /** The frame of **more** and of a page: the rail, **more** current on it -
- *  its item takes [railFocus] - [content] beside it, and [overlay] over
- *  them all. [held] keeps its focus; the screen gives it itself. */
+ *  its item takes [railFocus] - and the top bar, [content] beside and
+ *  under them, and [overlay] over them all. [held] keeps its focus. */
 @Composable
 private fun AddonFrame(
     nav: FrameNav,
     activeAccount: Account?,
     railFocus: FocusRequester,
     overlay: PageOverlay? = null,
-    held: HeldFocus,
+    held: HeldFocus? = null,
     content: @Composable () -> Unit,
 ) {
     ChinoPage {
-        TvFrame(
-            current = RailItem.More,
-            nav = nav,
-            activeAccount = activeAccount,
-            held = held,
-            railFocus = railFocus,
-            givesFocus = false,
-            overlay = { overlay?.content?.invoke(this) },
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) { content() }
+        Box(modifier = Modifier.fillMaxSize().then(if (held != null) Modifier.holdsFocus(held) else Modifier)) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                TvSideRail(
+                    activeType = "addon", // no view of the rail's own
+                    onHome = nav.onHome,
+                    onMovies = nav.onMovies,
+                    onSeries = nav.onSeries,
+                    onSettings = nav.onSettings,
+                    onZap = nav.onZap,
+                    onWatchlist = nav.onWatchlist,
+                    moreActive = true,
+                    activeFocus = railFocus,
+                )
+                Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                    TvTopBar(
+                        onSearch = nav.onSearch,
+                        noticesBell = nav.noticesBell,
+                        activeAccount = activeAccount,
+                        onAccountClick = nav.onAccountClick,
+                    )
+                    Box(modifier = Modifier.fillMaxSize()) { content() }
+                }
+            }
+            overlay?.content?.invoke(this)
         }
     }
 }

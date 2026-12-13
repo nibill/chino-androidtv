@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
 class SearchFocusTest {
     @get:Rule val compose = createComposeRule()
 
-    private val rail = setOf("Account", "search", "home", "movies", "shows", "watchlist", "zap", "settings")
+    private val rail = setOf("Home", "Movies", "Series", "Watchlist", "Zap", "Settings")
 
     private fun results(people: List<Person> = emptyList(), items: List<Item> = emptyList()) =
         SearchUiState.Results(items = items, people = people, baseUrl = "https://server.test/api", streamToken = "t")
@@ -167,12 +167,11 @@ class SearchFocusTest {
     }
 
     @Test
-    fun `2_C7 9_5 LEFT from the field's start opens the rail onto search`() {
+    fun `LEFT reaches the rail`() {
         // With the cursor at the field's start: LEFT before it moves the cursor.
         show(SearchUiState.Empty, query = "")
-        assertFocusOnRail("arriving", expected = false)
         press(Key.DirectionLeft)
-        assertEquals("LEFT", setOf("search"), focused())
+        assertFocusOnRail("LEFT", expected = true)
     }
 
     @Test

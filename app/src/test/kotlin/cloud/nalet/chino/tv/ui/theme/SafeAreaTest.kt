@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import cloud.nalet.chino.tv.ui.library.TvSideRail
+import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.player.PlayerBottomChrome
 import cloud.nalet.chino.tv.ui.player.PlayerChromeOverlay
 import cloud.nalet.chino.tv.ui.player.PlayerTopChrome
@@ -41,9 +43,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Where things sit on the TV's 960 × 540 dp (1920 × 1080 px). The shell has
- * no margin round the screen: the rail at the left edge, the page 132 dp
- * in, its content a gutter in from there - every focused item's ring whole
- * on the screen. The player's controls stay inside the TV's safe area (the design
+ * no margin round the screen, as chino-web has none: the rail at the left
+ * edge, the top bar at the top edge, their lines and canvas out to the edges,
+ * a page's content a gutter in - every focused item's ring whole on the
+ * screen. The player's controls stay inside the TV's safe area (the design
  * system's tv focus), 48 dp from the left and right edges and 27 dp from the
  * top and bottom, measured to a ring at its growth, over a picture to the
  * screen's edges.
@@ -81,6 +84,16 @@ class SafeAreaTest {
     private fun control(name: String) =
         assertInside(name, reach(compose.onNode(hasContentDescription(name)), 1.05f, ringOutside = true))
 
+    /** A control of the shell's: its ring at its growth whole on the screen and
+     *  inside [within] - the rail, left of its line, or the top bar, above
+     *  its line. */
+    private fun shellControl(name: String, within: Rect) {
+        val r = reach(compose.onNode(hasContentDescription(name)), 1.05f, ringOutside = true)
+        assertTrue("$name reaches $r, past $within",
+            r.left >= within.left - 0.01f && r.top >= within.top - 0.01f &&
+                r.right <= within.right + 0.01f && r.bottom <= within.bottom + 0.01f)
+    }
+
     /** The window as drawn (the screenshot tests' way under Robolectric). */
     private fun window(): android.graphics.Bitmap {
         val view = compose.activity.window.decorView
@@ -101,7 +114,44 @@ class SafeAreaTest {
     }
 
     @Test
-    fun `2_C7 Home's page starts 132 dp in, 28 dp right of the closed rail, its hero a gutter in from there, the screen's top and the right edge`() {
+    fun `the shell's rail at the left edge and its top bar at the top edge, as chino-web's, every ring whole on the screen`() {
+        show {
+            ShellScreen {
+                Row(Modifier.fillMaxSize()) {
+                    TvSideRail(activeType = null, onHome = {}, onMovies = {}, onSeries = {}, onSettings = {}, onZap = {}, onWatchlist = {})
+                    Column(Modifier.weight(1f)) {
+                        TvTopBar(activeAccount = null, onAccountClick = {})
+                        Box(Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+        val shot = window()
+        val w = shot.width
+        val h = shot.height
+        // In px: the rail 120 wide from the left edge, its line at its right
+        // edge from the top edge to the bottom edge; the logo cell's and the
+        // top bar's line 96 px down, from the left edge to the right edge.
+        assertTrue("the rail's line at the top edge", shot.has(ChinoBorder, 114 until 120, 0..1))
+        assertTrue("the rail's line at the bottom edge", shot.has(ChinoBorder, 114 until 120, h - 2 until h))
+        assertTrue("the logo's line at the left edge", shot.has(ChinoBorder, 0..1, 90 until 97))
+        assertTrue("the top bar's line at the right edge", shot.has(ChinoBorder, w - 2 until w, 90 until 97))
+        // The rail's items inside it, left of its line; the top bar's controls
+        // inside the bar, above its line - every ring at its growth whole.
+        val rail = Rect(0f, 0f, 59f, 540f)
+        for (name in listOf("Home", "Movies", "Series", "Watchlist", "Zap", "Settings")) shellControl(name, rail)
+        shellControl("Account", Rect(60f, 0f, 960f, 47f))
+        // The search field a gutter past the rail's line, the account a
+        // gutter from the right edge (12 of the TV's dp, chino-web's 16 px).
+        assertEquals(72f, dp(compose.onNode(hasText("Search movies, shows…")).fetchSemanticsNode().boundsInRoot).left, 0.5f)
+        assertEquals(948f, dp(compose.onNode(hasContentDescription("Account")).fetchSemanticsNode().boundsInRoot).right, 0.5f)
+        // The search field, a row: its ring inside its edge, 2 % growth.
+        val search = reach(compose.onNode(hasText("Search movies, shows…")), 1.02f, ringOutside = false)
+        assertTrue("search reaches $search", search.left >= 60f && search.top >= 0f && search.bottom <= 47f)
+    }
+
+    @Test
+    fun `Home's hero a gutter from the rail's line, the top bar's and the right edge, as chino-web's hero`() {
         val hero = cloud.nalet.chino.tv.data.model.Item(id = "m1", title = "Quiet Orchard", kind = "movie", year = 2021, rating = 7.4)
         show {
             ShellScreen {
@@ -122,20 +172,20 @@ class SafeAreaTest {
         val shot = window()
         val black = Color.Black.toArgb()
         val canvas = ChinoBg.toArgb()
-        // In px: the closed rail 208 wide, the page from 264 (132 dp), the
-        // hero's black from 288 (the page's start and the gutter's 24) to
-        // 1896 (the gutter from the right edge), from 24 down: no top bar.
+        // In px: the hero's black from 144 (the rail's 120 and the gutter's
+        // 24) to 1896 (the gutter from the right edge), from 120 down (the
+        // top bar's 96 and the gutter).
         assertEquals("the hero beside its right gutter", black, shot.getPixel(1893, y))
         assertEquals("the right gutter", canvas, shot.getPixel(1906, y))
-        assertEquals("the gutter at the page's start", canvas, shot.getPixel(280, y))
-        assertEquals("the hero a gutter in", black, shot.getPixel(291, y))
-        assertEquals("the gutter at the screen's top", canvas, shot.getPixel(600, 20))
-        assertEquals("the hero under it", black, shot.getPixel(600, 28))
+        assertEquals("the gutter beside the rail", canvas, shot.getPixel(136, y))
+        assertEquals("the hero beside the rail's gutter", black, shot.getPixel(147, y))
+        assertEquals("the gutter under the top bar", canvas, shot.getPixel(600, 112))
+        assertEquals("the hero under it", black, shot.getPixel(600, 124))
         // Its title and play 48 dp inside it.
-        assertEquals(360f, compose.onNode(hasText("Quiet Orchard") and androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick)).fetchSemanticsNode().boundsInRoot.left, 0.5f)
+        assertEquals(216f, compose.onNode(hasText("Quiet Orchard") and androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick)).fetchSemanticsNode().boundsInRoot.left, 0.5f)
         val play = playNode.boundsInRoot
         val grown = if (playNode.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }) 1.05f else 1f
-        assertEquals(360f, play.center.x - play.width / grown / 2f, 0.5f)
+        assertEquals(216f, play.center.x - play.width / grown / 2f, 0.5f)
     }
 
     @Test

@@ -379,9 +379,10 @@ private fun DetailContent(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .pageTop(head)
-                // The page has no frame yet: the poster and the title where
-                // they have always started; a gutter from the screen's right
-                // edge.
+                // Where the shell's content starts, though the page has no
+                // rail and no top bar: the poster and the title where Home's
+                // hero starts, the rows where its shelves do; a gutter from
+                // the screen's right edge.
                 .padding(
                     start = Shell.ContentStart,
                     end = Shell.Gutter,

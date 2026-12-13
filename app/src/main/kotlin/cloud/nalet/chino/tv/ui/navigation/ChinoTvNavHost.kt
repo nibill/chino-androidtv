@@ -37,7 +37,7 @@ import cloud.nalet.chino.tv.data.addons.routeValues
 import cloud.nalet.chino.tv.data.addons.valuesOfRoute
 import cloud.nalet.chino.tv.ui.addons.AddonPageScreen
 import cloud.nalet.chino.tv.ui.addons.AddonReads
-import cloud.nalet.chino.tv.ui.frame.FrameNav
+import cloud.nalet.chino.tv.ui.addons.FrameNav
 import cloud.nalet.chino.tv.ui.addons.LocalAddonMore
 import cloud.nalet.chino.tv.ui.addons.MoreScreen
 import cloud.nalet.chino.tv.ui.addons.ContributionsReading
@@ -84,7 +84,7 @@ object Routes {
     const val PROFILE = "profile"
     const val WATCHLIST = "watchlist"
     /** What addons told the signed-in person — reached from the bell in
-     *  every framed screen's rail. */
+     *  every top bar. */
     const val NOTICES = "notices"
     const val DETAIL = "detail/{itemId}"
     /** Person / Filmography surface — reached from the Search people row and
@@ -203,8 +203,7 @@ fun ChinoTvNavHost(container: AppContainer) {
     }
     val snapshot = bootState.accounts
     val navController = rememberNavController()
-    // The bell on every framed screen's rail: the person's notices, and the
-    // way to them.
+    // The bell in every top bar: the person's notices, and the way to them.
     // Building it builds no API client (AppContainer.notices) — only the
     // bell, on the screens that exist once signed in, asks for notices.
     val noticesBell = remember(navController) {
@@ -326,9 +325,8 @@ fun ChinoTvNavHost(container: AppContainer) {
             }
         }
     }
-    // The frame of more and of a page: where the rail's items go, as from
-    // the notices. The avatar opens who's watching over the screen it is
-    // on, so that Back returns there.
+    // The frame of more and of a page: where the rail's and the top bar's
+    // items go, as from the notices.
     val frameNav = remember(navController, noticesBell) {
         FrameNav(
             onHome = { navController.navigate(Routes.LIBRARY) { popUpTo(Routes.LIBRARY) { inclusive = true } } },
@@ -338,7 +336,7 @@ fun ChinoTvNavHost(container: AppContainer) {
             onZap = { navController.navigate(Routes.ZAP) },
             onSettings = { navController.navigate(Routes.SETTINGS) },
             onSearch = { navController.navigate(Routes.SEARCH) },
-            onAccountClick = { navController.navigate(Routes.PICKER) },
+            onAccountClick = { navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } } },
             noticesBell = noticesBell,
         )
     }
@@ -400,7 +398,7 @@ fun ChinoTvNavHost(container: AppContainer) {
                 )
             }
             composable(Routes.ZAP) {
-                // Full-screen channel-surf — no rail (unlike every other
+                // Full-screen channel-surf — no rail / top bar (unlike every other
                 // destination). BACK returns home; CENTER expands into the real
                 // player at the current scene via ?resume=.
                 val vm: cloud.nalet.chino.tv.ui.zap.ZapViewModel =
@@ -451,7 +449,11 @@ fun ChinoTvNavHost(container: AppContainer) {
                     // every screen — re-pressing it while the hub is already on
                     // top must not stack a second copy.
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) {
+                            popUpTo(Routes.LIBRARY) { inclusive = false }
+                        }
+                    },
                     onMoviesNav = { navController.navigate(Routes.MOVIES) },
                     onSeriesNav = { navController.navigate(Routes.SERIES) },
                     onZap = { navController.navigate(Routes.ZAP) },
@@ -478,7 +480,9 @@ fun ChinoTvNavHost(container: AppContainer) {
                     // top must not stack a second copy.
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     noticesBell = noticesBell,
                     activeAccount = activeAccount,
                 )
@@ -501,7 +505,9 @@ fun ChinoTvNavHost(container: AppContainer) {
                     // top must not stack a second copy.
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     noticesBell = noticesBell,
                     activeAccount = activeAccount,
                 )
@@ -521,7 +527,9 @@ fun ChinoTvNavHost(container: AppContainer) {
                     // top must not stack a second copy.
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     noticesBell = noticesBell,
                     activeAccount = activeAccount,
                 )
@@ -541,7 +549,9 @@ fun ChinoTvNavHost(container: AppContainer) {
                     onSettings = { navController.navigate(Routes.SETTINGS) },
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     activeAccount = activeAccount,
                 )
             }
@@ -606,7 +616,9 @@ fun ChinoTvNavHost(container: AppContainer) {
                     // top must not stack a second copy.
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     noticesBell = noticesBell,
                     activeAccount = activeAccount,
                 )
@@ -624,17 +636,12 @@ fun ChinoTvNavHost(container: AppContainer) {
                     onMoviesNav = { navController.navigate(Routes.MOVIES) },
                     onSeriesNav = { navController.navigate(Routes.SERIES) },
                     onSearch = { navController.navigate(Routes.SEARCH) },
-                    // Settings is the account page's current item: OK on it
-                    // goes back to the settings page under it, never a
-                    // second settings on top.
-                    onSettings = {
-                        if (!navController.popBackStack(Routes.SETTINGS, inclusive = false)) {
-                            navController.navigate(Routes.SETTINGS) { launchSingleTop = true }
-                        }
-                    },
+                    onSettings = { navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     noticesBell = noticesBell,
                     activeAccount = activeAccount,
                 )
@@ -654,7 +661,9 @@ fun ChinoTvNavHost(container: AppContainer) {
                     // top must not stack a second copy.
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     noticesBell = noticesBell,
                     activeAccount = activeAccount,
                 )
@@ -744,7 +753,9 @@ fun ChinoTvNavHost(container: AppContainer) {
                     onSettings = { navController.navigate(Routes.SETTINGS) },
                     onWatchlist = { navController.navigate(Routes.WATCHLIST) { launchSingleTop = true } },
                     onZapNav = { navController.navigate(Routes.ZAP) },
-                    onAccountClick = { navController.navigate(Routes.PICKER) },
+                    onAccountClick = {
+                        navController.navigate(Routes.PICKER) { popUpTo(Routes.LIBRARY) { inclusive = false } }
+                    },
                     noticesBell = noticesBell,
                     activeAccount = activeAccount,
                     onBack = { navController.popBackStack() },
@@ -841,9 +852,10 @@ internal fun NavGraphBuilder.deleteAccountScreen(
 /** Brand-coloured cold-launch splash. Shows for the duration of the
  *  AccountStore EncryptedSharedPreferences open + decrypt — typically
  *  <300 ms on real Bravia hardware, 1-3 s on AOSP x86 emulators where
- *  AndroidKeyStore is software-emulated. The `>c` logo, centered on the
- *  dark canvas, rather than the screen flashing through a blank
- *  intermediate state. */
+ *  AndroidKeyStore is software-emulated. The same `>c` logo we render in
+ *  the LibraryScreen top bar, centered on the dark canvas, so the
+ *  transition into the library feels like the logo "finds its place"
+ *  rather than the screen flashing through a blank intermediate state. */
 @Composable
 private fun BootSplash() {
     Box(

@@ -1,8 +1,5 @@
 package cloud.nalet.chino.tv.ui.search
 
-import cloud.nalet.chino.tv.ui.frame.TvFrame
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.CardPlace
 import cloud.nalet.chino.tv.ui.theme.cardWords
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
@@ -18,6 +15,7 @@ import cloud.nalet.chino.tv.ui.theme.ChinoCard
 import cloud.nalet.chino.tv.ui.theme.ChinoFocus
 import cloud.nalet.chino.tv.ui.theme.FocusKind
 import cloud.nalet.chino.tv.ui.theme.focusStyle
+import cloud.nalet.chino.tv.ui.theme.holdsFocus
 import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.shelfPadding
@@ -29,7 +27,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -166,8 +163,8 @@ fun SearchScreen(
     )
 }
 
-/** The search screen as its [state] has it: the rail, the live field at the
- *  page's top, and what the search found. */
+/** The search screen as its [state] has it: the rail, the top bar with the
+ *  live field, and what the search found. */
 @Composable
 internal fun SearchContent(
     query: String,
@@ -235,53 +232,52 @@ internal fun SearchContent(
         repeat(KEPT_FRAMES) { withFrameNanos { } }
         if (back.pending && !back.restore() && !held.put(firstResultFocus)) held.put(fieldFocus)
     }
-    // The field takes the focus as the screen opens - not where it comes
-    // back to a card that opened something.
     LaunchedEffect(Unit) {
-        if (!returning || !held.give(firstResultFocus)) held.give(fieldFocus)
+        if (returning && !held.give(firstResultFocus)) held.give(fieldFocus)
     }
-    // In the frame, search current, the live field at the page's top.
+    // Integrated into the app shell — rail + top bar — with the LIVE search
+    // field hosted IN the top bar (web parity: the search input lives in the
+    // header), instead of a standalone full-screen page.
     ChinoPage {
         // Where the person moves the focus while the screen comes back, the
         // return is forgotten: the grid's scroll to the group and the card
         // leave it there.
-        TvFrame(
-            current = RailItem.Search,
-            nav = FrameNav(
+        Row(modifier = Modifier.fillMaxSize().holdsFocus(held)) {
+            cloud.nalet.chino.tv.ui.library.TvSideRail(
+                activeType = "search", // non-matching → no rail item highlighted
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = onSettings,
-                onAccountClick = onAccountClick,
-                noticesBell = noticesBell,
-            ),
-            activeAccount = activeAccount,
-            held = held,
-            pageFocus = fieldFocus,
-            givesFocus = false,
-        ) {
-            // A gutter from the page's start and the screen's top; the
-            // results run on to the screen's right and bottom edges, their
-            // end and bottom gutter inside them (ResultsGrid), the messages
-            // keep it on every side (SearchMessage).
-            Column(modifier = Modifier.fillMaxSize().padding(start = Shell.Gutter, top = Shell.Gutter)) {
-                Box(modifier = Modifier.padding(end = Shell.Gutter).widthIn(max = 576.dp).fillMaxWidth()) {
-                    SearchInput(
-                        query = q,
-                        onChange = onQueryChange,
-                        downTarget = when {
-                            state is SearchUiState.Results && (state.people.isNotEmpty() || state.items.isNotEmpty()) ->
-                                firstResultFocus
-                            state !is SearchUiState.Results && groups.groups.isNotEmpty() -> firstGroupFocus
-                            state == SearchUiState.NoMatches && emptySlot.isNotEmpty() -> firstSlotFocus
-                            else -> null
-                        },
-                        focusRequester = fieldFocus,
-                    )
-                }
-                Box(modifier = Modifier.fillMaxSize().padding(top = Shell.Gutter)) {
+            )
+            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                cloud.nalet.chino.tv.ui.library.TvTopBar(
+                    noticesBell = noticesBell,
+                    activeAccount = activeAccount,
+                    onAccountClick = onAccountClick,
+                    searchSlot = {
+                        SearchInput(
+                            query = q,
+                            onChange = onQueryChange,
+                            downTarget = when {
+                                state is SearchUiState.Results && (state.people.isNotEmpty() || state.items.isNotEmpty()) ->
+                                    firstResultFocus
+                                state !is SearchUiState.Results && groups.groups.isNotEmpty() -> firstGroupFocus
+                                state == SearchUiState.NoMatches && emptySlot.isNotEmpty() -> firstSlotFocus
+                                else -> null
+                            },
+                            focusRequester = fieldFocus,
+                            focusFirst = !returning,
+                        )
+                    },
+                )
+                // A gutter from the rail's line and the top bar's; the results
+                // run on to the screen's right and bottom edges, their end
+                // and bottom gutter inside them (ResultsGrid), the messages
+                // keep it on every side (SearchMessage).
+                Box(modifier = Modifier.fillMaxSize().padding(start = Shell.Gutter, top = Shell.Gutter)) {
                     // The search.empty slot: what addons offer instead, as
                     // native buttons, under "no results" and after the
                     // addons' groups. An empty slot (a server with no addon)
@@ -348,11 +344,15 @@ private fun SearchInput(
     onChange: (String) -> Unit,
     downTarget: FocusRequester? = null,
     focusRequester: FocusRequester = remember { FocusRequester() },
+    /** The field takes the focus as the screen opens - not where it comes
+     *  back to a card that opened something. */
+    focusFirst: Boolean = true,
 ) {
     // BasicTextField + a styled wrapper Box gives us full control of the
     // focus border (Compose for TV's TextField is still alpha and doesn't
-    // size cleanly on a 1920x1080 surface). Leading Lucide.Search mirrors
-    // mobile/web.
+    // size cleanly on a 1920x1080 surface). Raw hex matches the sibling
+    // LibraryScreen chrome; leading Lucide.Search mirrors mobile/web.
+    LaunchedEffect(Unit) { if (focusFirst) runCatching { focusRequester.requestFocus() } }
     // The field takes the focus style as a row does: its frame follows the
     // text field's focus.
     val focus = rememberItemFocus()
@@ -361,7 +361,8 @@ private fun SearchInput(
     // leave the field only from its start and its end.
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
     if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
-    // 42dp, square, 16sp, as the field on the web.
+    // Sized to match the top-bar search field (42dp, square, 16sp) so the
+    // live input reads as the header search, like web.
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -399,8 +400,8 @@ private fun SearchInput(
                     // The remote's keys before the text field takes them - it
                     // would move its cursor with every one: DOWN to the first
                     // row of what was found, or nowhere; UP nowhere; LEFT from
-                    // the field's start opens the rail, the only way there;
-                    // RIGHT from its end on to what lies right of it.
+                    // the field's start to the rail, the only way there; RIGHT
+                    // from its end on to the bell and the account.
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         val atStart = field.selection.collapsed && field.selection.start == 0

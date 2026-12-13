@@ -1,8 +1,5 @@
 package cloud.nalet.chino.tv.ui.profile
 
-import cloud.nalet.chino.tv.ui.frame.TvFrame
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
@@ -49,20 +46,22 @@ import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.data.model.Item
 import cloud.nalet.chino.tv.data.model.episodeCode
 import cloud.nalet.chino.tv.ui.auth.Avatar
+import cloud.nalet.chino.tv.ui.library.TvSideRail
+import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
 import cloud.nalet.chino.tv.ui.theme.ChinoBg
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
 import cloud.nalet.chino.tv.ui.theme.ChinoMuted
 import cloud.nalet.chino.tv.ui.theme.ChinoSurface
 import cloud.nalet.chino.tv.ui.theme.LoadError
-import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.Shell
 import coil.compose.AsyncImage
 
 /**
  * The TV Profile surface — the watch-history view (chino-web's ProfilePage /
  * chino-mobile's ProfileScreen parity), reached from the Settings Account
- * section. In the frame, as every other destination.
+ * section. Integrated into the standard app shell (rail + top bar) like every
+ * other destination.
  *
  * Renders the active account's identity (avatar + name + email from the OIDC
  * userinfo claims persisted on the [Account]) above a COMPACT watch-history
@@ -88,35 +87,31 @@ fun ProfileScreen(
     activeAccount: Account? = null,
 ) {
     val state by viewModel.state.collectAsState()
-    // The focus: on the page's first item as it arrives, on the rail while
-    // the account loads - unless the person moved it there meanwhile.
-    val held = rememberHeldFocus()
     ChinoPage {
-        TvFrame(
-            current = RailItem.Settings,
-            nav = FrameNav(
+        Row(modifier = Modifier.fillMaxSize()) {
+            TvSideRail(
+                activeType = null,
+                settingsActive = true,
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = onSettings,
-                onSearch = onSearch,
-                onAccountClick = onAccountClick,
-                noticesBell = noticesBell,
-            ),
-            activeAccount = activeAccount,
-            held = held,
-            loading = state is ProfileUiState.Loading,
-            shows = state::class,
-        ) {
+            )
+            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                TvTopBar(
+                    onSearch = onSearch,
+                    noticesBell = noticesBell,
+                    activeAccount = activeAccount,
+                    onAccountClick = onAccountClick,
+                )
                 when (val s = state) {
                     ProfileUiState.Loading -> Centered("Loading your account…")
                     is ProfileUiState.Error -> LoadError(
                         title = "couldn't load your watch history",
                         failure = s.failure,
                         onRetry = viewModel::load,
-                        focusFirst = false,
                     )
                     is ProfileUiState.Ready -> ReadyContent(
                         state = s,
@@ -125,6 +120,7 @@ fun ProfileScreen(
                     )
                 }
             }
+        }
     }
 }
 
@@ -134,7 +130,7 @@ private fun ReadyContent(
     activeAccount: Account?,
     onItemSelected: (String) -> Unit,
 ) {
-    // From the page's start and the screen's top to its right and bottom
+    // From the rail's line and the top bar's to the screen's right and bottom
     // edges; the account and its history a gutter in from each, as
     // chino-web's page.
     LazyColumn(

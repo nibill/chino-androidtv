@@ -1,13 +1,8 @@
 package cloud.nalet.chino.tv.ui.notices
 
-import cloud.nalet.chino.tv.ui.frame.TvFrame
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.FrameNav
 import androidx.tv.material3.MaterialTheme
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
-import cloud.nalet.chino.tv.ui.theme.HeldFocus
-import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.focusStyle
 import cloud.nalet.chino.tv.ui.theme.FocusKind
@@ -68,6 +63,8 @@ import cloud.nalet.chino.tv.data.plainText
 import cloud.nalet.chino.tv.ui.addons.LocalAddonGo
 import cloud.nalet.chino.tv.ui.addons.contributionsView
 import cloud.nalet.chino.tv.ui.library.TvIconCell
+import cloud.nalet.chino.tv.ui.library.TvSideRail
+import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
 import cloud.nalet.chino.tv.ui.theme.ChinoMuted
 import cloud.nalet.chino.tv.ui.theme.ChinoSurface
@@ -87,9 +84,9 @@ private const val ROW_WIDTH = 0.85f
 /**
  * The Notices screen: what addons told the signed-in person, newest first —
  * whom each is from and when, its title and its body, as plain text with the
- * body's line breaks. Reached from the bell on the rail, in the frame like
- * every other destination, notifications current; its bell keeps asking,
- * so a notice that comes in shows up here.
+ * body's line breaks. Reached from the bell in the top bar, inside the app
+ * shell (rail + top bar) like every other destination; its own bell keeps
+ * asking, so a notice that comes in shows up here.
  *
  * D-pad: focus starts on the newest notice (back from a title, on the notice
  * that opened it); UP and DOWN move between notices, RIGHT reaches a notice's
@@ -127,33 +124,26 @@ fun NoticesScreen(
             value = System.currentTimeMillis()
         }
     }
-    // The focus: on a notice once there is one; until then - and once the
-    // last is deleted - on the rail, there being nothing else to take it.
-    val held = rememberHeldFocus()
-    val railFocus = remember { FocusRequester() }
     ChinoPage {
-        TvFrame(
-            current = RailItem.Notifications,
-            nav = FrameNav(
+        Row(modifier = Modifier.fillMaxSize()) {
+            TvSideRail(
+                activeType = "notices", // non-matching → no rail item highlighted
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = onSettings,
-                onSearch = onSearch,
-                onAccountClick = onAccountClick,
-                noticesBell = noticesBell,
-            ),
-            activeAccount = activeAccount,
-            held = held,
-            railFocus = railFocus,
-            givesFocus = false,
-        ) {
+            )
+            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                TvTopBar(
+                    onSearch = onSearch,
+                    noticesBell = noticesBell,
+                    activeAccount = activeAccount,
+                    onAccountClick = onAccountClick,
+                )
                 // The signed-in person's notices only, once asked for them.
                 NoticesList(
-                    held = held,
-                    railFocus = railFocus,
                     list = state.list.takeIf { account != null && state.isFor(account) },
                     now = now,
                     opensPage = { notice -> noticePage(notice, pages) != null && go != null },
@@ -171,13 +161,12 @@ fun NoticesScreen(
                     onDelete = { notice -> if (account != null) viewModel.delete(account, notice) },
                 )
             }
+        }
     }
 }
 
 @Composable
 private fun NoticesList(
-    held: HeldFocus,
-    railFocus: FocusRequester,
     list: NoticeList?,
     now: Long,
     opensPage: (Notice) -> Boolean,
@@ -191,28 +180,22 @@ private fun NoticesList(
     // One requester per notice, so focus can be put on any of them.
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     fun focusOf(id: String) = requesters.getOrPut(id) { FocusRequester() }
-    // A notice the person's own step leads to - the one in the place of one
-    // deleted, the newest after mark all read - takes the focus whatever
-    // the person did; the one the screen arrives on only while they haven't
-    // moved it.
-    suspend fun focusNotice(index: Int, asked: Boolean = true) {
+    suspend fun focusNotice(index: Int) {
         val target = notices.getOrNull(index) ?: return
         // The header is the list's first item.
         listState.scrollToItem(index + 1)
         withFrameNanos { }
-        if (asked) held.put(focusOf(target.id)) else held.give(focusOf(target.id))
+        runCatching { focusOf(target.id).requestFocus() }
     }
 
     // On entry, focus the notice last opened from here (BACK from its title
-    // lands on it), else the newest. With none, the rail holds the focus,
-    // and the first that comes takes it.
+    // lands on it), else the newest.
     var lastOpened by rememberSaveable { mutableStateOf<String?>(null) }
+    var entered by remember { mutableStateOf(false) }
     LaunchedEffect(notices.isNotEmpty()) {
-        if (notices.isEmpty()) {
-            held.give(railFocus)
-        } else {
-            focusNotice(notices.indexOfFirst { it.id == lastOpened }.coerceAtLeast(0), asked = false)
-        }
+        if (entered || notices.isEmpty()) return@LaunchedEffect
+        entered = true
+        focusNotice(notices.indexOfFirst { it.id == lastOpened }.coerceAtLeast(0))
     }
     // A notice deleted from here: once it is gone, focus the one in its place.
     var deleted by remember { mutableStateOf<Pair<String, Int>?>(null) }
@@ -230,7 +213,7 @@ private fun NoticesList(
         focusNotice(0)
     }
 
-    // From the page's start and the screen's top to its right and bottom
+    // From the rail's line and the top bar's to the screen's right and bottom
     // edges; the notices a gutter in from each, as chino-web's page.
     LazyColumn(
         state = listState,

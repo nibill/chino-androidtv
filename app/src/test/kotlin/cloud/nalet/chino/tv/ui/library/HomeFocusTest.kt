@@ -38,7 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Home opens with the focus on the hero's play; the rail marks where you
- *  are, and only that, and opens onto it. */
+ *  are, and only that. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-xhdpi")
 @OptIn(ExperimentalTestApi::class)
@@ -47,10 +47,11 @@ class HomeFocusTest {
 
     private val hero = Item(id = "m1", title = "Quiet Orchard", kind = "movie", year = 2021, rating = 7.4)
 
-    private val current = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "current page")
+    private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+    private val notSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, false)
 
     @Test
-    fun `home opens with the focus on the hero's play, the rail closed, and marks home`() {
+    fun `home opens with the focus on the hero's play, and marks Home`() {
         compose.setContent {
             ChinoTvTheme {
                 Remote()
@@ -66,8 +67,33 @@ class HomeFocusTest {
         }
         compose.waitForIdle()
         compose.onNode(hasText("play")).assertIsFocused()
-        compose.onNode(hasContentDescription("home")).assert(current)
-        compose.onNode(hasContentDescription("settings")).assert(!current)
+        compose.onNode(hasContentDescription("Home")).assert(selected)
+        compose.onNode(hasContentDescription("Settings")).assert(notSelected)
+    }
+
+    @Test
+    fun `in Settings the rail marks Settings, not Home`() {
+        compose.setContent {
+            ChinoTvTheme {
+                TvSideRail(activeType = null, settingsActive = true, onHome = {}, onMovies = {}, onSeries = {}, onSettings = {}, onZap = {}, onWatchlist = {})
+            }
+        }
+        compose.onNode(hasContentDescription("Settings")).assert(selected)
+        for (other in listOf("Home", "Movies", "Series", "Watchlist", "Zap")) {
+            compose.onNode(hasContentDescription(other)).assert(notSelected)
+        }
+    }
+
+    @Test
+    fun `on a screen of no rail item, none is marked`() {
+        compose.setContent {
+            ChinoTvTheme {
+                TvSideRail(activeType = "search", onHome = {}, onMovies = {}, onSeries = {}, onSettings = {}, onZap = {}, onWatchlist = {})
+            }
+        }
+        for (item in listOf("Home", "Movies", "Series", "Watchlist", "Zap", "Settings")) {
+            compose.onNode(hasContentDescription(item)).assert(notSelected)
+        }
     }
 
     private fun press(key: Key) {
@@ -89,15 +115,12 @@ class HomeFocusTest {
     }
 
     @Test
-    fun `2_C7 LEFT from the hero opens the rail onto home, the screen you are on, and UP from the hero stays`() {
+    fun `LEFT from the hero enters the rail at Home, the screen you are on`() {
         compose.setContent { ChinoTvTheme { Remote(); Home() } }
         compose.waitForIdle()
         compose.onNode(hasText("play")).assertIsFocused()
-        // Nothing above the hero: no search field to hand the focus to.
-        press(Key.DirectionUp)
-        compose.onNode(hasText("play")).assertIsFocused()
         press(Key.DirectionLeft)
-        compose.onNode(hasContentDescription("home")).assertIsFocused()
+        compose.onNode(hasContentDescription("Home")).assertIsFocused()
     }
 
     @Test

@@ -1,7 +1,5 @@
 package cloud.nalet.chino.tv.ui.addons
 
-import cloud.nalet.chino.tv.ui.frame.FrameNav
-import cloud.nalet.chino.tv.ui.frame.quietNav
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -47,9 +45,7 @@ import cloud.nalet.chino.tv.data.addons.NOTHING_HERE_YET
 import cloud.nalet.chino.tv.data.addons.Slot
 import cloud.nalet.chino.tv.data.addons.TRY_AGAIN
 import cloud.nalet.chino.tv.data.addons.Template
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.TvFrame
-import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
+import cloud.nalet.chino.tv.ui.library.TvSideRail
 import cloud.nalet.chino.tv.ui.theme.ChinoTvTheme
 import cloud.nalet.chino.tv.ui.theme.ShellScreen
 import com.composables.icons.lucide.Boxes
@@ -174,14 +170,14 @@ class AddonPagesScreenTest {
                         when {
                             at == "more" -> holder.SaveableStateProvider("more") {
                                 MoreScreen(
-                                    quietNav(),
+                                    FrameNav(),
                                     activeAccount = null,
                                     onOpen = { c -> stack += page(c) },
                                     onGone = { backs++ },
                                 )
                             }
                             at is Leads.Page -> holder.SaveableStateProvider("${stack.lastIndex} ${at.route}") {
-                                AddonPageScreen(at.route, quietNav(), activeAccount = null, onBack = { if (backLingers) backs++ else back() })
+                                AddonPageScreen(at.route, FrameNav(), activeAccount = null, onBack = { if (backLingers) backs++ else back() })
                             }
                             else -> Text("what the card opened", modifier = Modifier.focusable())
                         }
@@ -236,12 +232,9 @@ class AddonPagesScreenTest {
         assertTrue("$what: the focus is on \"$now\", not $says", now.contains(says))
     }
 
-    /** Whether the rail's item [name] is there and marked current. */
-    private fun isCurrent(name: String): Boolean =
-        compose.onNodeWithContentDescription(name).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription) == "current page"
-
     /** Whether the rail's **more** is there and marked current. */
-    private fun moreCurrent(): Boolean = isCurrent(MORE)
+    private fun moreCurrent(): Boolean =
+        compose.onNodeWithContentDescription(MORE).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
 
     @Test
     fun moreOffersThePagesInTheListsOrderStartsOnTheFirstAndBackComesToThePageItOpened() {
@@ -273,7 +266,7 @@ class AddonPagesScreenTest {
         compose.setContent {
             CompositionLocalProvider(LocalAddonReads provides reads, LocalAddonMore provides (if (opens) openMore else null)) {
                 ChinoTvTheme {
-                    TvFrame(current = if (active) RailItem.More else RailItem.Home, nav = quietNav(), activeAccount = null, held = rememberHeldFocus()) {}
+                    TvSideRail(activeType = null, onHome = {}, onMovies = {}, onSeries = {}, onSettings = {}, onZap = {}, onWatchlist = {}, moreActive = active)
                 }
             }
         }
@@ -283,18 +276,18 @@ class AddonPagesScreenTest {
         compose.onNodeWithContentDescription(MORE).assertExists()
         assertFalse("more is not current where neither it nor a page shows", moreCurrent())
         // Home is where you are, not more.
-        assertTrue(isCurrent("home"))
+        assertEquals(true, compose.onNodeWithContentDescription("Home").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
         compose.onNodeWithContentDescription(MORE).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, moreOpened)
         // More, or one of the pages, shows: more is current, Home is not.
         active = true
         compose.waitForIdle()
         assertTrue(moreCurrent())
-        assertFalse(isCurrent("home"))
+        assertEquals(false, compose.onNodeWithContentDescription("Home").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
         // More sits over settings, at the rail's foot.
         val moreAt = compose.onNodeWithContentDescription(MORE).fetchSemanticsNode().boundsInRoot
-        val settingsAt = compose.onNodeWithContentDescription("settings").fetchSemanticsNode().boundsInRoot
-        val zapAt = compose.onNodeWithContentDescription("zap").fetchSemanticsNode().boundsInRoot
+        val settingsAt = compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
+        val zapAt = compose.onNodeWithContentDescription("Zap").fetchSemanticsNode().boundsInRoot
         assertTrue("more (${moreAt.bottom}) over settings (${settingsAt.top})", moreAt.bottom <= settingsAt.top)
         assertTrue("more at the foot, not after Zap (${zapAt.bottom} to ${moreAt.top})", moreAt.top - zapAt.bottom > settingsAt.top - moreAt.bottom)
         // The server can't be reached: no contribution, so no more.
@@ -507,10 +500,10 @@ class AddonPagesScreenTest {
         val reads = ListedReads(listOf(title)) { _, _ -> answer }
         show(reads, page(title, mapOf("id" to "7")))
         assertEquals("no more on the rail", 0, compose.onAllNodesWithContentDescription(MORE).fetchSemanticsNodes().size)
-        assertFocusOn("while it loads", "home")
+        assertFocusOn("while it loads", "Home")
         advance(500)
         compose.onNodeWithContentDescription(LOADING_NAME).assertExists()
-        assertFocusOn("with its blocks", "home")
+        assertFocusOn("with its blocks", "Home")
         // Read again, it is drawn with neither an action nor a card.
         answer = ContentRead.Answered(ContributionContent.OneThing(WING_IT.copy(actions = emptyList(), sections = emptyList())))
         compose.runOnIdle { stack.removeAt(stack.lastIndex) }
@@ -518,9 +511,9 @@ class AddonPagesScreenTest {
         compose.runOnIdle { stack += page(title, mapOf("id" to "7")) }
         compose.waitForIdle()
         compose.onNodeWithText("Wing It!").assertExists()
-        assertFocusOn("nothing on the page to take it", "home")
+        assertFocusOn("nothing on the page to take it", "Home")
         // Home is not marked as where the TV is.
-        assertFalse(isCurrent("home"))
+        assertEquals(false, compose.onNodeWithContentDescription("Home").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected))
     }
 
     @Test
@@ -532,7 +525,7 @@ class AddonPagesScreenTest {
         advance(1)
         compose.onNodeWithContentDescription(LOADING_NAME).assertExists()
         // No page known yet, so no more: Home has the focus meanwhile.
-        assertFocusOn("while the list is asked for", "home")
+        assertFocusOn("while the list is asked for", "Home")
         setList(reads, emptyList(), ListKnown.Unreachable)
         compose.onNodeWithText(COULDNT_LOAD_PAGE).assertExists()
         compose.onNodeWithText("Can't reach the server.").assertExists()
@@ -557,7 +550,7 @@ class AddonPagesScreenTest {
     fun `zaentrum 724 more holds the focus on the rail while the list is asked for, then gives it to the first page`() {
         val reads = ListedReads(emptyList(), ListKnown.Waiting) { c, _ -> answers(c) }
         show(reads, "more")
-        assertFocusOn("while the list is asked for", "home")
+        assertFocusOn("while the list is asked for", "Home")
         setList(reads, all, ListKnown.Answered)
         assertFocusOn("the list answered", "discover · requests")
     }
@@ -566,25 +559,25 @@ class AddonPagesScreenTest {
     fun `zaentrum 724 more leaves the focus where the person moved it while the list was asked for`() {
         val reads = ListedReads(emptyList(), ListKnown.Waiting) { c, _ -> answers(c) }
         show(reads, "more")
-        assertFocusOn("while the list is asked for", "home")
+        assertFocusOn("while the list is asked for", "Home")
         press(Key.DirectionDown)
-        assertFocusOn("DOWN on the rail", "movies")
+        assertFocusOn("DOWN on the rail", "Movies")
         setList(reads, all, ListKnown.Answered)
         compose.onNodeWithContentDescription("discover · requests").assertExists()
-        assertFocusOn("the list answered", "movies")
+        assertFocusOn("the list answered", "Movies")
     }
 
     @Test
     fun tryAgainForTheListLeavesTheFocusWhereThePersonMovedIt() {
         val reads = ListedReads(emptyList(), ListKnown.Waiting) { c, _ -> answers(c) }
         show(reads, page(discover))
-        assertFocusOn("while the list is asked for", "home")
+        assertFocusOn("while the list is asked for", "Home")
         // The person moves on while it loads.
         press(Key.DirectionDown)
-        assertFocusOn("DOWN on the rail", "movies")
+        assertFocusOn("DOWN on the rail", "Movies")
         setList(reads, emptyList(), ListKnown.Unreachable)
         compose.onNodeWithText(COULDNT_LOAD_PAGE).assertExists()
-        assertFocusOn("the list couldn't be read", "movies")
+        assertFocusOn("the list couldn't be read", "Movies")
         compose.onNode(hasText(TRY_AGAIN) and isFocused()).assertDoesNotExist()
     }
 
@@ -764,22 +757,23 @@ class AddonPagesScreenTest {
     }
 
     @Test
-    fun leftFromAPageOpensTheRailOntoMoreNotTheItemNearest() {
+    fun leftFromAPageGoesToMoreOnTheRailNotToTheItemNearest() {
         show(ListedReads(all) { c, _ -> answers(c) }, page(discover))
         assertFocusOn("the page", "Monkaa")
         press(Key.DirectionLeft)
-        assertEquals("LEFT from the page", MORE, focused().substringBefore(" | "))
+        assertFocusOn("LEFT from the page", MORE)
     }
 
     @Test
-    fun leftFromAPageOfAnAddonWithoutMoreOpensTheRailOntoHome() {
+    fun leftFromAPageOfAnAddonWithoutMoreGoesToTheRail() {
         // The server offers no page for more: no item on the rail is current.
         val reads = ListedReads(listOf(title)) { _, _ -> wingIt }
         show(reads, page(title, mapOf("id" to "7")))
         assertEquals(0, compose.onAllNodesWithContentDescription(MORE).fetchSemanticsNodes().size)
         assertFocusOn("the page", "request")
         press(Key.DirectionLeft)
-        assertEquals("LEFT from the page", "home", focused().substringBefore(" | "))
+        val now = focused()
+        assertTrue("LEFT from the page: the focus is on \"$now\", not on the rail", now in listOf("Home", "Movies", "Series", "Watchlist", "Zap", "Settings"))
     }
 
     @Test

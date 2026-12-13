@@ -33,11 +33,10 @@ import org.robolectric.annotation.Config
  * No margin round the screen, as chino-web has none: Home, a title's page,
  * Movies and a person's page scroll out to the screen's right and bottom
  * edges and their rows run to the right edge; what rests sits a gutter in
- * from the page's start, the screen's top and its right edge, and the card
- * the remote moves to - its ring at its growth - is brought into view whole,
- * a gutter clear of the right and bottom edges. In the TV's dp: 960 × 540,
- * 2 px each; the page from 132 (the frame, 2.C7), the gutter 12. A title's
- * page has no frame yet: it keeps its 60 and 48.
+ * from the rail's line, the top bar's and the screen's right edge, and the
+ * card the remote moves to - its ring at its growth - is brought into view
+ * whole, a gutter clear of the right and bottom edges. In the TV's dp: 960 ×
+ * 540, 2 px each; the rail 60 wide, the top bar 48 high, the gutter 12.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-xhdpi")
@@ -103,42 +102,29 @@ class PageEdgesTest {
             .fetchSemanticsNode().boundsInRoot.let(::dp)
         assertTrue("the page ends at ${page.right}, ${page.bottom} dp", page.right >= 959.5f && page.bottom >= 539.5f)
         // A card at rest is drawn to the screen's edge, the first one a
-        // gutter from the page's start.
+        // gutter from the rail's line.
         val shelf = rows.first()
         val cards = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick))
             .fetchSemanticsNodes().map { dp(it.boundsInRoot) }
-            // The shelves', on the page.
-            .filter { it.height > 0f && it.top >= shelf.top && it.left >= 132f }
+            // The shelves', right of the rail's line.
+            .filter { it.height > 0f && it.top >= shelf.top && it.left >= 60f }
         assertTrue("a card drawn to the screen's edge: $cards", cards.any { it.left < 960f && it.right >= 959.5f })
-        assertEquals(144f, cards.minOf { it.left }, 0.5f)
+        assertEquals(72f, cards.minOf { it.left }, 0.5f)
         // The remote along the first shelf: down from the hero, then right
         // to its last card, then down the shelves - the focused card and its
-        // ring always whole, on the page, a gutter clear of the right and
-        // bottom edges.
+        // ring always whole, past the rail's line, a gutter clear of the
+        // right and bottom edges.
         press(Key.DirectionDown)
         repeat(movies.size + 1) {
             val r = focusedReach()
-            assertTrue("focused card reaches $r", r.right <= 948.5f && r.bottom <= 528.5f && r.left >= 132f)
+            assertTrue("focused card reaches $r", r.right <= 948.5f && r.bottom <= 528.5f && r.left >= 60f)
             press(Key.DirectionRight)
         }
-        // Down the shelves to the last: the focused card whole on the page
-        // each time, a gutter clear of the bottom edge - the last shelf's
-        // rests on the page's own bottom gutter, its ring whole on the
-        // screen. DOWN from the last shelf stays on its card: nothing below
-        // it, and the rail is never entered by DOWN.
-        var stayed = false
-        val reaches = mutableListOf<Rect>()
-        // Bounded: this home has fewer shelves than that.
-        repeat(6) {
-            if (stayed) return@repeat
-            val before = compose.onNode(isFocused()).fetchSemanticsNode().id
+        repeat(3) {
             press(Key.DirectionDown)
-            stayed = compose.onNode(isFocused()).fetchSemanticsNode().id == before
-            if (!stayed) reaches += focusedReach()
+            val r = focusedReach()
+            assertTrue("focused card reaches $r", r.right <= 948.5f && r.bottom <= 528.5f && r.top >= 47.5f)
         }
-        for (r in reaches) assertTrue("focused card reaches $r", r.right <= 948.5f && r.top >= 0f && r.left >= 132f && r.bottom <= 539.5f)
-        for (r in reaches.dropLast(1)) assertTrue("focused card reaches $r", r.bottom <= 528.5f)
-        assertTrue("DOWN from the last shelf keeps the focus on its card", stayed)
     }
 
     @Test
@@ -270,12 +256,12 @@ class PageEdgesTest {
         val page = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             .fetchSemanticsNode().boundsInRoot.let(::dp)
         assertTrue("the grid ends at ${page.right}, ${page.bottom} dp", page.right >= 959.5f && page.bottom >= 539.5f)
-        // At rest the page's title and its cards a gutter in: from the
-        // page's start, the screen's top and its right edge.
-        val heading = dp(compose.onNode(androidx.compose.ui.test.hasText("movies") and SemanticsMatcher.keyNotDefined(SemanticsProperties.Role)).fetchSemanticsNode().boundsInRoot)
-        assertEquals(144f, heading.left, 0.5f)
-        assertEquals(12f, heading.top, 0.5f)
-        assertEquals(144f, cardAt("Harbour Light 1").left, 0.5f)
+        // At rest the page's title and its cards a gutter in: from the rail's
+        // line, the top bar's and the screen's right edge.
+        val heading = dp(compose.onNode(androidx.compose.ui.test.hasText("movies")).fetchSemanticsNode().boundsInRoot)
+        assertEquals(72f, heading.left, 0.5f)
+        assertEquals(60f, heading.top, 0.5f)
+        assertEquals(72f, cardAt("Harbour Light 1").left, 0.5f)
         assertEquals(948f, cardAt("Harbour Light 6").right, 0.5f)
     }
 
@@ -291,7 +277,7 @@ class PageEdgesTest {
         compose.waitForIdle()
         repeat(4) {
             val r = focusedReach()
-            assertTrue("focused card reaches $r", r.right <= 948.5f && r.bottom <= 528.5f && r.top >= 0f && r.left >= 132f)
+            assertTrue("focused card reaches $r", r.right <= 948.5f && r.bottom <= 528.5f && r.top >= 47.5f && r.left >= 60f)
             press(Key.DirectionDown)
         }
     }
@@ -335,9 +321,7 @@ class PageEdgesTest {
         val page = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             .fetchSemanticsNode().boundsInRoot.let(::dp)
         assertTrue("the grid ends at ${page.right}, ${page.bottom} dp", page.right >= 959.5f && page.bottom >= 539.5f)
-        // The first card has the focus, and its growth: the second row's
-        // first rests.
-        assertEquals(144f, cardAt("Harbour Light 7").left, 0.5f)
+        assertEquals(72f, cardAt("Harbour Light 1").left, 0.5f)
         assertEquals(948f, cardAt("Harbour Light 6").right, 0.5f)
     }
 

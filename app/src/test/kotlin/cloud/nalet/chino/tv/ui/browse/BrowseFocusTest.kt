@@ -39,9 +39,9 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 
 /**
- * Movies and Shows with the remote: opened from the rail, the focus is on
- * the page's first chip; once "try again" brought the page, the focus is on
- * its first control; and a chip pressed keeps it while the page loads what the
+ * Movies and Shows with the remote: opened from the rail, the focus stays on
+ * the rail's item; once "try again" brought the page, the focus is on its
+ * first control; and a chip pressed keeps it while the page loads what the
  * chip asked for - never the rail, where the next OK would leave the page.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -103,14 +103,11 @@ class BrowseFocusTest {
     }
 
     @Test
-    fun `2_C7 opened from the rail, the focus is on the first chip as the page arrives, and Left opens the rail onto movies`() {
+    fun `opened from the rail, the focus is on the rail's Movies as the page arrives`() {
         val vm = show(api(failures = 0))
         compose.waitUntil(5_000) { vm.state.value is BrowseUiState.Ready }
         settle()
-        compose.onNode(hasText("all genres") and hasClickAction()).assertIsFocused()
-        compose.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
-        settle()
-        compose.onNode(hasContentDescription("movies")).assertIsFocused()
+        compose.onNode(hasContentDescription("Movies")).assertIsFocused()
     }
 
     @Test

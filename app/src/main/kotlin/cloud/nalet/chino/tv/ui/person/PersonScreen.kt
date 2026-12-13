@@ -1,11 +1,7 @@
 package cloud.nalet.chino.tv.ui.person
 
-import cloud.nalet.chino.tv.ui.frame.TvFrame
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
-import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
 import cloud.nalet.chino.tv.ui.theme.scrim
 import cloud.nalet.chino.tv.ui.theme.ChinoButton
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
@@ -69,12 +65,14 @@ import androidx.tv.material3.Text
 import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.ui.browse.PosterGridCard
 import cloud.nalet.chino.tv.ui.detail.formatRoles
+import cloud.nalet.chino.tv.ui.library.TvSideRail
+import cloud.nalet.chino.tv.ui.library.TvTopBar
 import cloud.nalet.chino.tv.ui.theme.Shell
 import kotlinx.coroutines.launch
 
 /**
  * Person / Filmography surface, chino-web's PersonPage on a TV. Rail +
- * frame (parity with Browse / Search); a header with the portrait
+ * top-bar shell (parity with Browse / Search); a header with the portrait
  * (initials without one), the name, the credit count, what the catalog knows
  * — known for, born (with the age) and where, died — and the biography, cut
  * to a few lines with a "Read more" that opens it whole; then a focusable
@@ -105,43 +103,25 @@ fun PersonScreen(
     // True while the whole biography is up over the page; BACK closes it.
     var readingBiography by remember { mutableStateOf(false) }
     val readMoreFocus = remember { FocusRequester() }
-    // The focus: on the page's first item as it arrives, on the rail while
-    // the person loads - unless the person moved it there meanwhile.
-    val held = rememberHeldFocus()
     ChinoPage {
-            TvFrame(
-                current = null,
-                nav = FrameNav(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                TvSideRail(
+                    activeType = "person", // non-matching → no rail item highlighted
                     onHome = onHomeNav,
                     onMovies = onMoviesNav,
                     onSeries = onSeriesNav,
                     onWatchlist = onWatchlist,
                     onZap = onZapNav,
                     onSettings = onSettings,
-                    onSearch = onSearch,
-                    onAccountClick = onAccountClick,
-                    noticesBell = noticesBell,
-                ),
-                activeAccount = activeAccount,
-                held = held,
-                loading = state is PersonUiState.Loading,
-                shows = state::class,
-                overlay = {
-                    val ready = state as? PersonUiState.Ready
-                    val biography = ready?.biography
-                    if (readingBiography && biography != null) {
-                        BiographyPanel(
-                            name = ready.name,
-                            text = biography,
-                            onDismiss = {
-                                readingBiography = false
-                                // Back to the control that opened it, not the rail.
-                                runCatching { readMoreFocus.requestFocus() }
-                            },
-                        )
-                    }
-                },
-            ) {
+                )
+                Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                    TvTopBar(
+                        onSearch = onSearch,
+                        noticesBell = noticesBell,
+                        activeAccount = activeAccount,
+                        onAccountClick = onAccountClick,
+                    )
                     when (val s = state) {
                         PersonUiState.Loading -> Centered("Loading…")
                         // Back where the person is gone or not the viewer's to
@@ -152,7 +132,6 @@ fun PersonScreen(
                             onRetry = viewModel::load,
                             what = "this person",
                             onBack = onBack,
-                            focusFirst = false,
                         )
                         is PersonUiState.Ready -> Filmography(
                             watchlist = watchlist,
@@ -163,6 +142,21 @@ fun PersonScreen(
                         )
                     }
                 }
+            }
+            val ready = state as? PersonUiState.Ready
+            val biography = ready?.biography
+            if (readingBiography && biography != null) {
+                BiographyPanel(
+                    name = ready.name,
+                    text = biography,
+                    onDismiss = {
+                        readingBiography = false
+                        // Back to the control that opened it, not the rail.
+                        runCatching { readMoreFocus.requestFocus() }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -175,7 +169,7 @@ private fun Filmography(
     readMoreFocus: FocusRequester,
     onReadBiography: () -> Unit,
 ) {
-    // From the page's start and the screen's top to its right and bottom
+    // From the rail's line and the top bar's to the screen's right and bottom
     // edges, the titles that scroll by shown to them; the content a gutter
     // in from each, as chino-web's.
     LazyVerticalGrid(

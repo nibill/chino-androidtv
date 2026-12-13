@@ -89,6 +89,8 @@ class NoticesTest {
         assertEquals("1", badgeText(1))
         assertEquals("99", badgeText(99))
         assertEquals("99+", badgeText(100))
+        assertEquals("Notices", bellLabel(0))
+        assertEquals("Notices, 3 unread", bellLabel(3))
     }
 
     @Test

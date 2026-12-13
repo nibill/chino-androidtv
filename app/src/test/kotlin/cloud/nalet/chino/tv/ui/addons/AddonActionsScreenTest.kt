@@ -1,8 +1,5 @@
 package cloud.nalet.chino.tv.ui.addons
 
-import cloud.nalet.chino.tv.ui.frame.FrameNav
-import cloud.nalet.chino.tv.ui.frame.LayerCheck
-import cloud.nalet.chino.tv.ui.frame.quietNav
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -108,7 +105,7 @@ class AddonActionsScreenTest {
                     ShellScreen {
                         when (val at = stack.lastOrNull()) {
                             is Leads.Page -> holder.SaveableStateProvider("${stack.lastIndex} ${at.route}") {
-                                AddonPageScreen(at.route, quietNav(), activeAccount = null, onBack = { stack.removeAt(stack.lastIndex) })
+                                AddonPageScreen(at.route, FrameNav(), activeAccount = null, onBack = { stack.removeAt(stack.lastIndex) })
                             }
                             else -> Text("elsewhere", modifier = Modifier.focusable())
                         }
@@ -263,16 +260,6 @@ class AddonActionsScreenTest {
         pressBack()
         assertTrue(reads.acted.isEmpty())
         assertTrue("BACK closed the question, and the page stays", !menuNamed("remove") && stack.size == 1)
-        assertFocusOn("back on the button that asked", "remove")
-    }
-
-    @Test
-    fun theQuestionKeepsTheFocusTheRailClosedAndBackClosesItOntoItsButton() {
-        show(reads(), page(title, mapOf("item" to "wing-it")))
-        press(Key.DirectionRight)
-        press(Key.DirectionRight)
-        assertFocusOn("the third action", "remove")
-        LayerCheck(compose).holds("the question") { press(Key.DirectionCenter) }
         assertFocusOn("back on the button that asked", "remove")
     }
 
@@ -436,17 +423,6 @@ class AddonActionsScreenTest {
         press(Key.DirectionCenter)
         assertEquals(listOf("requests decline"), reads.acted.toList())
         assertTrue(!menuNamed("actions for Wing It!"))
-        assertFocusOn("back on the row", "Wing It!")
-    }
-
-    @Test
-    fun aRowsActionsKeepTheFocusTheRailClosedAndBackClosesThemOntoTheRow() {
-        val reads = reads()
-        show(reads, page(asked))
-        assertFocusOn("the list's first row", "Wing It!")
-        LayerCheck(compose).holds("the row's actions") { holdOk() }
-        assertTrue("nothing sent", reads.acted.isEmpty())
-        assertEquals("the page stays", 1, stack.size)
         assertFocusOn("back on the row", "Wing It!")
     }
 

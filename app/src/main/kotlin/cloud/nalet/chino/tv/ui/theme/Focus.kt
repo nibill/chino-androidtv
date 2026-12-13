@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
@@ -247,10 +246,6 @@ fun Modifier.focusStyle(
     filled: Boolean = false,
     cameFrom: Boolean = false,
     ringGap: Color? = null,
-    /** Where it grows from: its middle, or - a row of the TV's rail - the
-     *  middle of its left edge, so its ring never crosses the safe area's
-     *  line. */
-    origin: TransformOrigin = TransformOrigin.Center,
 ): Modifier {
     val progress by animateFloatAsState(
         targetValue = if (focus.focused) 1f else 0f,
@@ -320,7 +315,6 @@ fun Modifier.focusStyle(
             val grown = 1f + (kind.growth - 1f) * progress
             scaleX = grown
             scaleY = grown
-            transformOrigin = origin
         }
         .drawWithContent {
             if (fill != null && fill.alpha > 0f) drawRect(fill)
@@ -559,23 +553,6 @@ class ReturnFocus internal constructor(private val opened: MutableState<String?>
         lastFocused = key
     }
 
-    // The item a fresh Left left the page from: where the rail was opened
-    // from, when it was.
-    private var railFrom: String? = null
-
-    /** A fresh Left leaves the page, perhaps into the rail: which of the
-     *  items had the focus as it went - none where it was on another. */
-    fun leavesPage() {
-        railFrom = items.entries.firstOrNull { it.value.hasFocusNow() }?.key
-    }
-
-    /** The rail opens something over the screen - who's watching: the focus
-     *  comes back to the item the rail was opened from, as from what an item
-     *  opened itself ([opens]). */
-    fun opensFromRail() {
-        railFrom?.let(::opens)
-    }
-
     /** The screen comes back from what one of its items opened, the focus
      *  not given back to it yet ([restore]). */
     val pending: Boolean get() = opened.value != null
@@ -659,13 +636,6 @@ suspend fun requestSoon(target: FocusRequester, frames: Int = 4): Boolean {
 fun FocusRequester.takesFocus(): Boolean = runCatching {
     requestFocus()
     // Only the item that has the focus can hold it.
-    captureFocus().also { if (it) freeFocus() }
-}.getOrDefault(false)
-
-/** Whether the item of this requester has the focus now, without asking for
- *  it: only the item that has the focus can hold it, and it is let go at
- *  once. False for a requester on nothing. */
-internal fun FocusRequester.hasFocusNow(): Boolean = runCatching {
     captureFocus().also { if (it) freeFocus() }
 }.getOrDefault(false)
 

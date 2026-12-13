@@ -33,26 +33,4 @@
     <string name="signed_out_title">you\'re signed out</string>
     <string name="signed_out_body">Sign in again to keep watching.</string>
     <string name="signed_out_action">sign in</string>
-
-    <!-- The TV's rail (the frame, 2.8; 2.C7, 15.C7): each item's name, as the
-         open rail writes it and a screen reader hears it. -->
-    <string name="frame_tv_rail">views</string>
-    <string name="frame_tv_rail_search">search</string>
-    <string name="frame_tv_rail_home">home</string>
-    <string name="frame_tv_rail_movies">movies</string>
-    <string name="frame_tv_rail_shows">shows</string>
-    <string name="frame_tv_rail_watchlist">watchlist</string>
-    <string name="frame_tv_rail_zap">zap</string>
-    <string name="frame_tv_rail_more">more</string>
-    <string name="frame_tv_rail_notifications">notifications</string>
-    <string name="frame_tv_rail_settings">settings</string>
-    <!-- The bell with unread notifications, for a screen reader: "notifications, 2 unread". -->
-    <plurals name="frame_tv_bell_unread">
-        <item quantity="one">notifications, %1$d unread</item>
-        <item quantity="other">notifications, %1$d unread</item>
-    </plurals>
-    <!-- The avatar's row while no account is signed in, for a screen reader. -->
-    <string name="frame_tv_rail_account">Account</string>
-    <!-- The current item's state, for a screen reader. -->
-    <string name="frame_tv_rail_current">current page</string>
 </resources>

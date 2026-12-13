@@ -1,8 +1,5 @@
 package cloud.nalet.chino.tv.ui.settings
 
-import cloud.nalet.chino.tv.ui.frame.TvFrame
-import cloud.nalet.chino.tv.ui.frame.RailItem
-import cloud.nalet.chino.tv.ui.frame.FrameNav
 import cloud.nalet.chino.tv.ui.theme.ChinoFg
 import cloud.nalet.chino.tv.ui.theme.ChinoPage
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
@@ -59,7 +56,7 @@ import cloud.nalet.chino.tv.ui.theme.ReadingOrder
 import cloud.nalet.chino.tv.ui.theme.inReadingOrder
 import cloud.nalet.chino.tv.ui.theme.readingOrderGroup
 import cloud.nalet.chino.tv.ui.theme.rememberReturnFocus
-import cloud.nalet.chino.tv.ui.theme.rememberHeldFocus
+import cloud.nalet.chino.tv.ui.theme.requestSoon
 import cloud.nalet.chino.tv.ui.theme.ScrollsClearOfEdges
 import cloud.nalet.chino.tv.ui.theme.Shell
 import cloud.nalet.chino.tv.ui.theme.LocalFocusAlong
@@ -134,16 +131,15 @@ fun SettingsScreen(
     val audioChoices = remember(s.preferredAudioLang, tvLanguage) { audioLanguageChoices(s.preferredAudioLang, tvLanguage) }
     // The language menu open, if one is.
     var languageMenu by remember { mutableStateOf<LanguageMenuFor?>(null) }
-    // The focus starts on the page's first control; back from what a button
-    // opened - your account, delete account, change server - it is on that
-    // button.
-    val held = rememberHeldFocus()
+    // Opened from the rail, the focus stays on the rail's Settings; back
+    // from what a button opened - your account, delete account, change
+    // server - it is on that button. Never the rail's Home.
+    val railFocus = remember { FocusRequester() }
     // The page's controls in reading order (ReadingOrder): RIGHT to the
     // next and LEFT to the one before, never a jump to whatever lies
-    // nearest - a fresh LEFT from the first opens the rail; nothing past the
-    // last, DOWN from the last on the page.
+    // nearest - LEFT from the first to the rail's Settings; nothing past the
+    // last, DOWN from the last on the page; the rail's RIGHT onto the first.
     val back = rememberReturnFocus()
-    back.keptBy(held)
     val keys = listOfNotNull(
         "intro", "credits", "next", "fewer", "more",
         "kinds".takeIf { listsByKind.shown != null },
@@ -154,10 +150,7 @@ fun SettingsScreen(
         "server".takeIf { onChangeServer != null },
         "report".takeIf { reportsTaken },
     )
-    // LEFT from the first control: into the rail, as from any page's edge -
-    // never to the control below that lies further left.
-    val railEntry = remember { FocusRequester() }
-    val order = remember(keys) { ReadingOrder(keys, back::requester, start = railEntry) }
+    val order = remember(keys) { ReadingOrder(keys, back::requester, start = railFocus) }
     // Under the last section, the group addons: what ends the page, brought
     // into view by that section's controls.
     val scroll = rememberScrollState()
@@ -167,6 +160,9 @@ fun SettingsScreen(
     fun endsPage(vararg sectionKeys: String) = lastKey in sectionKeys
     fun endAlong(vararg sectionKeys: String): FocusAlong? = pageEnd.bottom.takeIf { endsPage(*sectionKeys) }
     fun endKeys(vararg sectionKeys: String): Modifier = if (endsPage(*sectionKeys)) pageEnd.onDown else Modifier
+    LaunchedEffect(Unit) {
+        if (!back.restore()) requestSoon(railFocus)
+    }
     // A menu or the report dialog that closes - a pick, BACK, close - takes
     // its focused row with it: the focus goes back to the row or the button
     // that opened it, never to the first item on the screen (the rail's
@@ -185,53 +181,28 @@ fun SettingsScreen(
             opener = null
         }
     }
-    // In the frame, as the rest of the app, Settings current.
+    // Integrated into the same shell as the rest of the app — rail (Settings
+    // active) + top bar — instead of a standalone full-screen page.
     ChinoPage {
-        TvFrame(
-            current = RailItem.Settings,
-            nav = FrameNav(
+        Row(modifier = Modifier.fillMaxSize()) {
+            cloud.nalet.chino.tv.ui.library.TvSideRail(
+                activeType = null,
+                settingsActive = true,
                 onHome = onHomeNav,
                 onMovies = onMoviesNav,
                 onSeries = onSeriesNav,
                 onWatchlist = onWatchlist,
                 onZap = onZapNav,
                 onSettings = {},
-                onSearch = onSearch,
-                onAccountClick = onAccountClick,
-                noticesBell = noticesBell,
-            ),
-            activeAccount = activeAccount,
-            held = held,
-            pageFocus = order.first,
-            back = back,
-            railEntry = railEntry,
-            overlay = {
-                when (languageMenu) {
-                    LanguageMenuFor.Audio -> LanguageMenu(
-                        header = "audio language",
-                        choices = audioChoices,
-                        value = s.preferredAudioLang,
-                        onPick = { code -> viewModel.setPreferredAudioLang(code); languageMenu = null },
-                        onDismiss = { languageMenu = null },
-                    )
-                    LanguageMenuFor.Subtitles -> LanguageMenu(
-                        header = "subtitle language",
-                        choices = subtitleChoices,
-                        value = s.preferredSubLang,
-                        onPick = { code -> viewModel.setPreferredSubLang(code); languageMenu = null },
-                        onDismiss = { languageMenu = null },
-                    )
-                    null -> Unit
-                }
-                if (showReportPanel) {
-                    ReportProblemDialog(
-                        state = bugReport,
-                        onPick = viewModel::fileBugReport,
-                        onDismiss = { showReportPanel = false },
-                    )
-                }
-            },
-        ) {
+                activeFocus = railFocus,
+            )
+            Column(modifier = Modifier.fillMaxHeight().weight(1f)) {
+                cloud.nalet.chino.tv.ui.library.TvTopBar(
+                    onSearch = onSearch,
+                    noticesBell = noticesBell,
+                    activeAccount = activeAccount,
+                    onAccountClick = onAccountClick,
+                )
                 // The page scrolls out to the screen's right and bottom edges,
                 // as Home and a title's page do: what scrolls by shows out to
                 // them; what rests keeps the shell's gutter, and a focused
@@ -432,6 +403,31 @@ fun SettingsScreen(
                 }
                 }
             }
+        }
+        when (languageMenu) {
+            LanguageMenuFor.Audio -> LanguageMenu(
+                header = "audio language",
+                choices = audioChoices,
+                value = s.preferredAudioLang,
+                onPick = { code -> viewModel.setPreferredAudioLang(code); languageMenu = null },
+                onDismiss = { languageMenu = null },
+            )
+            LanguageMenuFor.Subtitles -> LanguageMenu(
+                header = "subtitle language",
+                choices = subtitleChoices,
+                value = s.preferredSubLang,
+                onPick = { code -> viewModel.setPreferredSubLang(code); languageMenu = null },
+                onDismiss = { languageMenu = null },
+            )
+            null -> Unit
+        }
+        if (showReportPanel) {
+            ReportProblemDialog(
+                state = bugReport,
+                onPick = viewModel::fileBugReport,
+                onDismiss = { showReportPanel = false },
+            )
+        }
     }
 }
 

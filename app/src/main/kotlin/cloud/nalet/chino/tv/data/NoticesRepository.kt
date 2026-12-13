@@ -35,7 +35,7 @@ data class NoticesState(
 }
 
 /**
- * The signed-in person's notices, shared by the bell on every framed screen's rail and the
+ * The signed-in person's notices, shared by the bell in every top bar and the
  * Notices screen. [refresh] asks chino-api (GET /v1/notices) — the bell does,
  * now, every minute while it is shown and when the app comes back — and a
  * change goes out as POST …/{id}/read, POST …/read-all or DELETE …/{id}. A

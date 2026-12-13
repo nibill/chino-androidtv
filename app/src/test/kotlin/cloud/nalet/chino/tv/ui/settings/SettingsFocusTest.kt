@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -165,13 +164,9 @@ class SettingsFocusTest {
     }
 
     @Test
-    fun `the rail's zap opens Zap from Settings`() {
-        // LEFT from the first control opens the rail onto settings; zap is
-        // above it, there being neither more nor the bell.
-        press(Key.DirectionLeft)
-        compose.onNode(hasContentDescription("settings")).assertIsFocused()
-        press(Key.DirectionUp)
-        compose.onNode(hasContentDescription("zap")).assertIsFocused()
+    fun `the rail's Zap opens Zap from Settings`() {
+        compose.onNode(hasContentDescription("Zap")).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.waitForIdle()
         press(Key.DirectionCenter)
         assertEquals(1, zapOpened)
     }
@@ -181,22 +176,22 @@ class SettingsFocusTest {
     private fun hasRole(role: Role) = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, role)
 
     @Test
-    fun `2_C7 opened from the rail, the focus is on the first control, the binge-watching toggle at the top, and settings is current`() {
+    fun `opened from the rail, the focus is on the rail's Settings, never Home`() {
+        compose.onNode(hasContentDescription("Settings")).assertIsFocused()
+    }
+
+    @Test
+    fun `RIGHT from the rail lands on the first control, the binge-watching toggle at the top`() {
+        compose.onNode(hasContentDescription("Settings")).assertIsFocused()
+        press(Key.DirectionRight)
         // The toggles' on/off buttons in the page's order, the top one first.
         val toggles = compose.onAllNodes((hasText("on") or hasText("off")) and hasClickAction() and hasRole(Role.Button))
             .fetchSemanticsNodes()
-        assertEquals(toggles.first().id, compose.onNode(isFocused()).fetchSemanticsNode().id)
-        compose.onNode(hasContentDescription("settings"))
-            .assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "current page"))
+        val focused = compose.onNode(isFocused()).fetchSemanticsNode()
+        assertEquals(toggles.first().id, focused.id)
         // RIGHT from a toggle at a row's end: the next one, below it.
         press(Key.DirectionRight)
         assertEquals(toggles[1].id, compose.onNode(isFocused()).fetchSemanticsNode().id)
-        // The rail's RIGHT back onto the control it was opened from.
-        press(Key.DirectionLeft)
-        press(Key.DirectionLeft)
-        compose.onNode(hasContentDescription("settings")).assertIsFocused()
-        press(Key.DirectionRight)
-        assertEquals(toggles.first().id, compose.onNode(isFocused()).fetchSemanticsNode().id)
     }
 
     @Test
@@ -235,9 +230,9 @@ class SettingsFocusTest {
         assertEquals(toggles[1].id, focusedId())
         press(Key.DirectionLeft)
         assertEquals(toggles[0].id, focusedId())
-        // The first: the rail opens, onto the screen's item.
+        // The first: the rail, at the screen's item.
         press(Key.DirectionLeft)
-        compose.onNode(hasContentDescription("settings")).assertIsFocused()
+        compose.onNode(hasContentDescription("Settings")).assertIsFocused()
         // The first button of a row: the language row before it.
         button("see your account").performSemanticsAction(SemanticsActions.RequestFocus)
         compose.waitForIdle()

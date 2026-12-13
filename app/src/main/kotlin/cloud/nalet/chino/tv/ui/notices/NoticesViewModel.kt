@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Backs the Notices screen: the person's notices as the bell holds them
- * ([NoticesRepository] — the screen's own bell keeps asking), and the
+ * ([NoticesRepository] — the screen's own top bar keeps asking), and the
  * changes. Each change runs on the app's scope, not this screen's: opening a
  * notice reads it as the detail screen opens over this one, and a delete is
  * not dropped should the screen be left right after.
