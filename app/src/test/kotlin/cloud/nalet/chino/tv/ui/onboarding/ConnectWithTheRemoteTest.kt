@@ -17,6 +17,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performTextInput
@@ -52,9 +56,17 @@ class ConnectWithTheRemoteTest {
         override fun hide() {}
     }
 
-    private fun show() {
+    private lateinit var vm: ServerSetupViewModel
+
+    /** The screen, with [recent] the servers connected to before. */
+    private fun show(recent: List<String> = emptyList()) {
         val ctx = ApplicationProvider.getApplicationContext<android.app.Application>()
-        val vm = ServerSetupViewModel(store = ServerConfigStore(ctx), presetUrl = "", forgetAccount = {})
+        val store = ServerConfigStore(ctx)
+        runBlocking {
+            store.clear()
+            recent.forEach { store.addRecent(it) }
+        }
+        vm = ServerSetupViewModel(store = store, presetUrl = "", forgetAccount = {})
         compose.setContent {
             ChinoTvTheme {
                 Remote()
@@ -122,10 +134,56 @@ class ConnectWithTheRemoteTest {
     }
 
     @Test
-    fun `DOWN without an address stays on the field`() {
+    fun `DOWN without an address and nothing below stays on the field`() {
         show()
         press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
         compose.onNode(field).assertIsFocused()
+    }
+
+    @Test
+    fun `DOWN without an address goes past connect to a recent server`() {
+        show(recent = listOf("https://media.example.com"))
+        compose.onNode(field).assertIsFocused()
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNode(
+            hasClickAction() and hasAnyDescendant(hasText("media.example.com")) and !field,
+            useUnmergedTree = true,
+        ).assertIsFocused()
+        assertEquals("connect took the focus", 0, compose.onAllNodes(connect and isFocused(), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `a click on the field makes it typeable and asks for the keyboard`() {
+        show()
+        compose.onNode(field).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertTrue("a click left the field read only", editable())
+        assertEquals("a click did not ask for the keyboard", 1, asked)
+        compose.onNode(field).assertIsFocused()
+    }
+
+    @Test
+    fun `Enter on a keyboard while typing connects`() {
+        show()
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        // A server that isn't there: the connect is tried.
+        compose.onNode(field).performTextInput("http://127.0.0.1:9")
+        compose.waitForIdle()
+        assertEquals(ServerSetupState.Idle, vm.state.value)
+        press(NativeKeyEvent.KEYCODE_ENTER)
+        // The connect starts: the address is being checked, or already failed.
+        compose.waitUntil(10_000) { vm.state.value != ServerSetupState.Idle }
+        assertEquals("Enter only opened the keyboard again", 1, asked)
+    }
+
+    @Test
+    fun `a letter on a keyboard before OK starts the typing and is kept`() {
+        show()
+        press(NativeKeyEvent.KEYCODE_M)
+        assertTrue("the field is still read only", editable())
+        compose.onNode(field).assertTextEquals("m")
+        press(NativeKeyEvent.KEYCODE_E)
+        compose.onNode(field).assertTextEquals("me")
     }
 
     /** The remote's input: a TV is in keyboard mode. */

@@ -28,6 +28,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -126,7 +138,10 @@ fun ServerSetupScreen(
                     onClick = { viewModel.connect(url) },
                     enabled = !probing && url.isNotBlank(),
                     // The design system's large button: 42 dp high (figure 3.4).
-                    modifier = Modifier.fillMaxWidth().height(CONNECT_HEIGHT).focusRequester(connectFocus),
+                    // With no address it can't be pressed, nor take the
+                    // focus: DOWN from the field goes past it.
+                    modifier = Modifier.fillMaxWidth().height(CONNECT_HEIGHT).focusRequester(connectFocus)
+                        .focusProperties { canFocus = url.isNotBlank() },
                     container = ChinoAccent,
                     content = ChinoBg,
                     filled = true,
@@ -219,8 +234,8 @@ private fun UrlField(
     onChange: (String) -> Unit,
     onSubmit: () -> Unit,
     enabled: Boolean,
-    /** Where DOWN goes: connect, once it can be pressed; null keeps the
-     *  focus on the field. */
+    /** Where DOWN goes: connect, once it can be pressed; null moves on to
+     *  the next thing below that can be pressed (connect can't be then). */
     down: FocusRequester?,
 ) {
     // BasicTextField + styled wrapper — Compose for TV's TextField is still
@@ -232,6 +247,18 @@ private fun UrlField(
     // Read only until OK is pressed on it: a text field that can be edited
     // brings the keyboard up as it takes the focus.
     var typing by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // The text and where the cursor is: a letter typed before OK goes at
+    // the end, the cursor after it.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    // OK, a click (a screen reader's, a pointer's) and a tap all make it
+    // typeable and ask for the keyboard.
+    val startTyping = {
+        typing = true
+        runCatching { focusRequester.requestFocus() }
+        keyboard?.show()
+    }
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
     // The field takes the focus style as a row does: its frame follows the
     // text field's focus.
@@ -247,8 +274,11 @@ private fun UrlField(
     ) {
         Box(modifier = Modifier.weight(1f)) {
             BasicTextField(
-                value = value,
-                onValueChange = onChange,
+                value = field,
+                onValueChange = {
+                    field = it
+                    if (it.text != value) onChange(it.text)
+                },
                 singleLine = true,
                 enabled = enabled,
                 readOnly = !typing,
@@ -271,17 +301,40 @@ private fun UrlField(
                                 if (typing && e.key != Key.DirectionCenter) {
                                     false
                                 } else {
-                                    typing = true
-                                    keyboard?.show()
+                                    startTyping()
                                     true
                                 }
                             Key.DirectionDown -> {
-                                down?.let { runCatching { it.requestFocus() } }
+                                if (down != null) {
+                                    runCatching { down.requestFocus() }
+                                } else {
+                                    focusManager.moveFocus(FocusDirection.Down)
+                                }
                                 true
                             }
-                            else -> false
+                            else -> {
+                                // A letter on a keyboard before OK starts the
+                                // typing, the letter kept.
+                                val c = e.nativeKeyEvent.unicodeChar
+                                if (!typing && c != 0 && !Character.isISOControl(c)) {
+                                    typing = true
+                                    val text = value + String(Character.toChars(c))
+                                    field = TextFieldValue(text, TextRange(text.length))
+                                    onChange(text)
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                         }
                     }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (waitForUpOrCancellation(PointerEventPass.Initial) != null) startTyping()
+                        }
+                    }
+                    .semantics { onClick { startTyping(); true } }
                     // Back to read only as the focus leaves it: coming back
                     // from connect, the keyboard waits for OK again.
                     .onFocusChanged { if (!it.isFocused) typing = false }
