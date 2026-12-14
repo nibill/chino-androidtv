@@ -14,6 +14,22 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import cloud.nalet.chino.tv.data.auth.Account
+import cloud.nalet.chino.tv.data.auth.AccountStore
+import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
+import cloud.nalet.chino.tv.data.LocalServer
+import cloud.nalet.chino.tv.data.auth.OidcDeviceClient
+import cloud.nalet.chino.tv.data.telemetry.Telemetry
+import cloud.nalet.chino.tv.ui.auth.AuthUiState
+import cloud.nalet.chino.tv.ui.auth.AuthViewModel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -52,6 +68,87 @@ class SignInChangeServerTest {
                 }
             }
         }
+        compose.waitForIdle()
+    }
+
+    private val store = AccountStore(
+        ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("sign-in-change-server-test", Context.MODE_PRIVATE)
+            .also { it.edit().clear().commit() },
+    )
+
+    /** A sign-in that answers "not yet" to every ask about the code. */
+    private val server = LocalServer { method, path ->
+        when {
+            method == "POST" && path.endsWith("/device") ->
+                200 to """{"device_code":"device-1","user_code":"WDJB-MJHT",""" +
+                    """"verification_uri":"https://auth.example.com/device","expires_in":600,"interval":5}"""
+            method == "POST" && path.endsWith("/token") -> 400 to """{"error":"authorization_pending"}"""
+            else -> null
+        }
+    }
+
+    @After fun stop() = server.stop()
+
+    private val signIn by lazy {
+        AuthViewModel(
+            OidcDeviceClient("${server.origin}/device", "${server.origin}/token", "${server.origin}/userinfo", "chino"),
+            store,
+            Telemetry(ApplicationProvider.getApplicationContext()) { null },
+        )
+    }
+
+    /** The app's sign-in route on the account store, which starts from an
+     *  empty snapshot and follows the store; its change server pressed. */
+    private fun hostOnStore() {
+        compose.setContent {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = Routes.AUTH) {
+                for (route in listOf(Routes.SERVER, Routes.SERVER_CHANGE)) composable(route) {}
+                composable(Routes.AUTH) {
+                    SignInRoute(
+                        nav = nav,
+                        viewModel = signIn,
+                        accounts = store,
+                        initial = AccountStore.Snapshot(emptyList(), null),
+                        serverName = "media.example.com",
+                        onAuthenticated = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `3_C23 an account in the store makes sign in's change server the change of server`() {
+        runBlocking {
+            store.addOrUpdate(
+                Account(
+                    id = "u-1", displayName = "Viewer", email = "", accessToken = "access", refreshToken = null,
+                    expiresAtEpochMillis = 0, lastUsedAt = 0,
+                ),
+                setActive = true,
+            )
+        }
+        hostOnStore()
+        pressChangeServer()
+        compose.waitForIdle()
+        assertEquals(Routes.SERVER_CHANGE, route())
+    }
+
+    @Test
+    fun `an empty store makes sign in's change server the first run's connect`() {
+        hostOnStore()
+        pressChangeServer()
+        compose.waitForIdle()
+        assertEquals(Routes.SERVER, route())
+    }
+
+    private fun pressChangeServer() {
+        compose.waitUntil(10_000) { signIn.state.value is AuthUiState.WaitingForUser }
+        compose.onNode(hasClickAction() and hasAnyDescendant(hasText("change server")), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
 

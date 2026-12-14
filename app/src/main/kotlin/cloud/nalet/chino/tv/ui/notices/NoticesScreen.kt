@@ -60,7 +60,7 @@ import cloud.nalet.chino.tv.data.OPEN_PAGE
 import cloud.nalet.chino.tv.data.NOTIFICATIONS_HEADING
 import cloud.nalet.chino.tv.data.NO_NOTIFICATIONS_YET
 import cloud.nalet.chino.tv.data.OPEN_TITLE
-import cloud.nalet.chino.tv.data.UNREAD
+import cloud.nalet.chino.tv.data.unreadLabel
 import cloud.nalet.chino.tv.data.deleteLabel
 import cloud.nalet.chino.tv.ui.addons.EmptyState
 import androidx.compose.ui.semantics.contentDescription
@@ -374,18 +374,17 @@ private fun NoticeRow(
                 }
             }
             // A screen reader hears "unread" before an unread one's title,
-            // and the title once (15.9).
-            Box {
-                if (unread) Box(Modifier.size(0.dp).semantics { contentDescription = UNREAD })
-                Text(
-                    text = title,
-                    color = if (unread) ChinoFg else ChinoFocus.title(ChinoText, focused),
-                    fontSize = 17.sp,
-                    fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            // and the title once (15.9): the words on the title's own text,
+            // which the accessibility layer is given.
+            Text(
+                text = title,
+                color = if (unread) ChinoFg else ChinoFocus.title(ChinoText, focused),
+                fontSize = 17.sp,
+                fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (unread) Modifier.semantics { contentDescription = unreadLabel(title) } else Modifier,
+            )
             if (body.isNotEmpty()) {
                 Text(text = body, color = if (unread) ChinoText else ChinoFocus.text(ChinoMuted, focused), fontSize = 14.sp)
             }

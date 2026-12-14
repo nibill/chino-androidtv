@@ -28,7 +28,8 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,18 +108,14 @@ class NotificationWordsTest {
         assertEquals(0, count(hasText("notices")))
         assertEquals("one about a title leads to it", 1, count(hasText("open title")))
         assertEquals(0, count(hasText("Open")))
-        // A screen reader hears "unread", then the title once; no "·".
+        // What the accessibility layer gives a screen reader: "unread, "
+        // and the title, once; a read one's title alone; no "·".
         val heard = heard()
-        assertEquals("unread once, for the unread one alone", 1, heard.count { it == "unread" })
-        assertEquals("the title once", 1, heard.count { it == "German subtitles are ready" })
-        assertEquals(
-            "unread right before its title",
-            heard.indexOf("unread") + 1,
-            heard.indexOf("German subtitles are ready"),
-        )
-        assertEquals("a read one's title once", 1, heard.count { it == "A note read before" })
-        assertEquals("nothing unread before a read one", false, heard.getOrNull(heard.indexOf("A note read before") - 1) == "unread")
-        assertEquals(0, count(hasContentDescription("unread German subtitles are ready")))
+        assertEquals("unread with its title", 1, heard.count { it == "unread, German subtitles are ready" })
+        assertEquals("the unread title not a second time on its own", 0, heard.count { it == "German subtitles are ready" })
+        assertEquals("no unread on its own", 0, heard.count { it == "unread" })
+        assertEquals("a read one's title once, as it is", 1, heard.count { it == "A note read before" })
+        assertEquals("no unread on a read one", 0, heard.count { it.contains("unread, A note read before") })
         assertEquals("the dot between sender and age is not read", 0, heard.count { it.contains("·") })
         assertEquals(1, count(hasContentDescription("delete notification: German subtitles are ready")))
         assertEquals(1, count(hasContentDescription("delete notification: A note read before")))
@@ -136,15 +133,49 @@ class NotificationWordsTest {
         assertEquals(0, count(hasText("open link")))
     }
 
-    /** What a screen reader goes through, in order: each node's words. */
-    private fun heard(): List<String> =
-        compose.onAllNodes(androidx.compose.ui.test.isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
-            .flatMap { root -> walk(root) }
+    /**
+     * What the accessibility layer gives a screen reader: for each node of
+     * the screen that it shows the person, the node's description, else its
+     * text, from the screen's accessibility node provider. A node of no size
+     * is not shown and not heard.
+     */
+    private fun heard(): List<String> {
+        val provider = requireNotNull(composeView().accessibilityNodeProvider)
+        fun ids(n: androidx.compose.ui.semantics.SemanticsNode): List<Int> = listOf(n.id) + n.children.flatMap { ids(it) }
+        return compose.onAllNodes(androidx.compose.ui.test.isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { ids(it) }
+            .mapNotNull { provider.createAccessibilityNodeInfo(it) }
+            .filter { it.isVisibleToUser }
+            .mapNotNull { (it.contentDescription ?: it.text)?.toString() }
+    }
 
-    private fun walk(node: androidx.compose.ui.semantics.SemanticsNode): List<String> {
-        val own = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() +
-            node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text }
-        return own + node.children.flatMap { walk(it) }
+    /** The colour at [x], [y] of the screen as drawn. */
+    private fun pixel(x: Int, y: Int): Int {
+        val view = composeView()
+        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        compose.runOnIdle { view.draw(android.graphics.Canvas(bitmap)) }
+        return bitmap.getPixel(x, y)
+    }
+
+    private fun composeView(): android.view.View =
+        generateSequence(listOf<android.view.View>(compose.activity.window.decorView)) { level ->
+            level.flatMap { v -> if (v is android.view.ViewGroup) (0 until v.childCount).map { v.getChildAt(it) } else emptyList() }
+                .takeIf { it.isNotEmpty() }
+        }.flatten().first { it is androidx.compose.ui.platform.ViewRootForTest }
+
+    @Test
+    fun `15_C1 mark all read is the design system's quiet button`() {
+        show(notice("00000001-0000-4000-8000-000000000001", "German subtitles are ready", itemId = "item-1"))
+        // At rest (the focus is on the first row): no fill of its own, the
+        // page shows through it as beside it.
+        val box = compose.onNode(hasClickAction() and hasAnyDescendant(hasText("mark all read")), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val y = box.center.y.toInt()
+        assertEquals(
+            "mark all read has a fill of its own",
+            pixel(box.left.toInt() - 12, y),
+            pixel(box.left.toInt() + 3, y),
+        )
     }
 
     @Test

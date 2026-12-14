@@ -147,6 +147,27 @@ internal fun signInChangeServer(nav: NavController, accountsOnDevice: Boolean): 
     else -> { { nav.navigate(Routes.SERVER) } }
 }
 
+/** The sign-in route: sign in with a code, its change server as the
+ *  account store has it now - whether an account is on the TV follows the
+ *  store, from [initial] on. */
+@Composable
+internal fun SignInRoute(
+    nav: NavController,
+    viewModel: AuthViewModel,
+    accounts: AccountStore,
+    initial: AccountStore.Snapshot,
+    serverName: String,
+    onAuthenticated: (accountId: String) -> Unit,
+) {
+    val now by accounts.snapshots.collectAsState(initial = initial)
+    DeviceCodeScreen(
+        viewModel = viewModel,
+        onAuthenticated = onAuthenticated,
+        serverName = serverName,
+        onChangeServer = signInChangeServer(nav, accountsOnDevice = now.accounts.isNotEmpty()),
+    )
+}
+
 /** Where a title page's play goes: the title (a series' episode) from
  *  [resumeSec], or from its beginning where that is 0 - start over, and a
  *  play with nothing to resume - never from a saved position the player
@@ -442,12 +463,13 @@ fun ChinoTvNavHost(container: AppContainer) {
             }
             screen(Routes.AUTH) {
                 val vm: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
-                val accounts by container.accountStore.snapshots.collectAsState(initial = snapshot)
-                DeviceCodeScreen(
+                SignInRoute(
+                    nav = navController,
                     viewModel = vm,
-                    onAuthenticated = { accountId -> navController.startOverAt(Routes.LIBRARY, accountId) },
+                    accounts = container.accountStore,
+                    initial = snapshot,
                     serverName = serverName(container.serverConfig.baseUrl),
-                    onChangeServer = signInChangeServer(navController, accountsOnDevice = accounts.accounts.isNotEmpty()),
+                    onAuthenticated = { accountId -> navController.startOverAt(Routes.LIBRARY, accountId) },
                 )
             }
             screen(Routes.LIBRARY) {

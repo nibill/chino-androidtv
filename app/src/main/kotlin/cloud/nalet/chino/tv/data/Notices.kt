@@ -114,6 +114,9 @@ fun bellLabel(unread: Int): String = if (unread > 0) "notifications, $unread unr
 const val NOTIFICATIONS_HEADING = "notifications"
 const val OPEN_TITLE = "open title"
 const val UNREAD = "unread"
+
+/** What a screen reader hears for an unread notification's title. */
+fun unreadLabel(title: String) = "$UNREAD, $title"
 fun deleteLabel(title: String): String = "delete notification: $title"
 
 /** The screen with nothing in it: the design system's empty state, with
