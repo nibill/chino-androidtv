@@ -27,7 +27,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -76,6 +84,7 @@ fun ServerSetupScreen(
     }
 
     val probing = state is ServerSetupState.Probing
+    val connectFocus = remember { FocusRequester() }
 
     ChinoPage {
         // Centred on the screen, which the shell lays out edge to edge.
@@ -106,6 +115,8 @@ fun ServerSetupScreen(
                         onChange = { url = it },
                         onSubmit = { viewModel.connect(url) },
                         enabled = !probing,
+                        // DOWN goes to connect once it can be pressed (3.3.3).
+                        down = connectFocus.takeIf { !probing && url.isNotBlank() },
                     )
                     Text(text = SERVER_ADDRESS_HINT, color = ChinoMuted, fontSize = 13.sp)
                 }
@@ -115,7 +126,7 @@ fun ServerSetupScreen(
                     onClick = { viewModel.connect(url) },
                     enabled = !probing && url.isNotBlank(),
                     // The design system's large button: 42 dp high (figure 3.4).
-                    modifier = Modifier.fillMaxWidth().height(CONNECT_HEIGHT),
+                    modifier = Modifier.fillMaxWidth().height(CONNECT_HEIGHT).focusRequester(connectFocus),
                     container = ChinoAccent,
                     content = ChinoBg,
                     filled = true,
@@ -199,17 +210,28 @@ internal const val SERVER_ADDRESS_PLACEHOLDER = "media.example.com"
 /** connect's height, the design system's large button's. */
 internal val CONNECT_HEIGHT = 42.dp
 
+/** The server address field, for a test. */
+internal const val SERVER_ADDRESS_TAG = "server-address"
+
 @Composable
 private fun UrlField(
     value: String,
     onChange: (String) -> Unit,
     onSubmit: () -> Unit,
     enabled: Boolean,
+    /** Where DOWN goes: connect, once it can be pressed; null keeps the
+     *  focus on the field. */
+    down: FocusRequester?,
 ) {
     // BasicTextField + styled wrapper — Compose for TV's TextField is still
-    // alpha; mirrors the SearchScreen input. The on-screen keyboard handles
-    // D-pad text entry; the IME "Go" key submits.
+    // alpha; mirrors the SearchScreen input. The field takes the focus as the
+    // screen opens without the keyboard; OK opens the keyboard, its "Go" key
+    // connects (3.3.3).
     val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Read only until OK is pressed on it: a text field that can be edited
+    // brings the keyboard up as it takes the focus.
+    var typing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
     // The field takes the focus style as a row does: its frame follows the
     // text field's focus.
@@ -229,6 +251,7 @@ private fun UrlField(
                 onValueChange = onChange,
                 singleLine = true,
                 enabled = enabled,
+                readOnly = !typing,
                 textStyle = TextStyle(color = ChinoFg, fontSize = 16.sp),
                 cursorBrush = SolidColor(ChinoAccent),
                 keyboardOptions = KeyboardOptions(
@@ -238,6 +261,31 @@ private fun UrlField(
                 keyboardActions = KeyboardActions(onGo = { onSubmit() }),
                 modifier = Modifier
                     .fillMaxWidth()
+                    // The remote's keys before the text field takes them: OK
+                    // asks for the keyboard, DOWN goes to connect or stays.
+                    .onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (e.key) {
+                            // Enter while typing is a keyboard's own: it connects.
+                            Key.DirectionCenter, Key.Enter, Key.NumPadEnter ->
+                                if (typing && e.key != Key.DirectionCenter) {
+                                    false
+                                } else {
+                                    typing = true
+                                    keyboard?.show()
+                                    true
+                                }
+                            Key.DirectionDown -> {
+                                down?.let { runCatching { it.requestFocus() } }
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    // Back to read only as the focus leaves it: coming back
+                    // from connect, the keyboard waits for OK again.
+                    .onFocusChanged { if (!it.isFocused) typing = false }
+                    .testTag(SERVER_ADDRESS_TAG)
                     .focusRequester(focusRequester),
             )
             if (value.isEmpty()) {

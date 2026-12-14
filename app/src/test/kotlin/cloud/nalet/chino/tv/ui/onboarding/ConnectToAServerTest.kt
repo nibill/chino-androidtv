@@ -5,7 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -66,14 +66,14 @@ class ConnectToAServerTest {
     @Test
     fun `3_C1 the field has the focus as the screen opens`() {
         show()
-        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNode(hasTestTag(SERVER_ADDRESS_TAG)).assertIsFocused()
     }
 
     @Test
     fun `3_C1 the label stands over the field, the hint under it, connect under both`() {
         show()
         fun bounds(text: String) = compose.onNode(hasText(text), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val field = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        val field = compose.onNode(hasTestTag(SERVER_ADDRESS_TAG)).fetchSemanticsNode().boundsInRoot
         assertTrue(bounds("Server address").bottom <= field.top)
         assertTrue(bounds("The app adds https:// when you leave it out.").top >= field.bottom)
         assertTrue(bounds("connect").top >= bounds("The app adds https:// when you leave it out.").bottom)
