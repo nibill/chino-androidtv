@@ -105,6 +105,6 @@ class ChromeWordsTest {
         )
         assertEquals("◀ unmute", zapKeyHints(muted = true)[4])
         assertEquals("change server", serverSetupHeading(changeServer = true))
-        assertEquals("connect to your server", serverSetupHeading(changeServer = false))
+        assertEquals("connect to a server", serverSetupHeading(changeServer = false))
     }
 }

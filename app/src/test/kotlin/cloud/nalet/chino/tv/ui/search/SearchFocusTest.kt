@@ -167,6 +167,13 @@ class SearchFocusTest {
     }
 
     @Test
+    fun `9_C15 the field's placeholder - search movies, shows and people…`() {
+        show(SearchUiState.Empty, query = "")
+        assertEquals(1, compose.onAllNodesWithText("search movies, shows and people…").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Search movies, shows…").fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun `LEFT reaches the rail`() {
         // With the cursor at the field's start: LEFT before it moves the cursor.
         show(SearchUiState.Empty, query = "")

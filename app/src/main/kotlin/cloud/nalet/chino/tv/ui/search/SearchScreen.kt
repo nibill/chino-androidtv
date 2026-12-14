@@ -119,6 +119,10 @@ private class GroupsFocus {
     var had = false
 }
 
+/** The search field's placeholder on a TV, in the field and in the top
+ *  bar (9.C15). */
+internal const val SEARCH_PLACEHOLDER = "search movies, shows and people…"
+
 @Composable
 fun SearchScreen(
     viewModel: SearchViewModel,
@@ -421,7 +425,7 @@ private fun SearchInput(
             )
             if (query.isEmpty()) {
                 Text(
-                    text = "Search movies, shows…",
+                    text = SEARCH_PLACEHOLDER,
                     color = ChinoFocus.text(ChinoMuted, focus.focused),
                     fontSize = 16.sp,
                 )

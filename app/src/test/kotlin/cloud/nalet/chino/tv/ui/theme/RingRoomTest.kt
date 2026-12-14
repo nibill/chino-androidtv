@@ -147,7 +147,7 @@ class RingRoomTest {
                 TvTopBar(noticesBell = bell, activeAccount = account, onAccountClick = {})
             }
         }
-        val bellNode = hasContentDescription("Notices") and hasClickAction()
+        val bellNode = hasContentDescription("notifications") and hasClickAction()
         compose.waitUntil(5_000) { compose.onAllNodes(bellNode).fetchSemanticsNodes().isNotEmpty() }
         assertRingRoom(listOf("bell" to (bellNode to true), "account" to ((hasContentDescription("Avatar for Robin Vale") and hasClickAction()) to true)))
     }

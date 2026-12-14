@@ -527,6 +527,13 @@ private fun StateBlock(error: Boolean, title: String, modifier: Modifier, conten
     }
 }
 
+/** The design system's empty state of the nothing-yet kind, [title] alone
+ *  under its picture, with nothing under it. */
+@Composable
+fun EmptyState(title: String, modifier: Modifier = Modifier) {
+    StateBlock(error = false, title = title, modifier = modifier)
+}
+
 /** A list with nothing in it, or a page all of whose rows are left out:
  *  "nothing here yet", and the addon's sentence where it declares one. */
 @Composable

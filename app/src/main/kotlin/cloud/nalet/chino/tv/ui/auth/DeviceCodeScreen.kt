@@ -33,12 +33,27 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import cloud.nalet.chino.tv.R
+import cloud.nalet.chino.tv.data.auth.DeviceAuthorization
+import cloud.nalet.chino.tv.ui.theme.ChinoDim
+import cloud.nalet.chino.tv.ui.theme.ChinoFg
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun DeviceCodeScreen(
     viewModel: AuthViewModel,
     /** Signed in: the account that is active now. */
     onAuthenticated: (accountId: String) -> Unit,
+    /** The server's name, after "sign in to" in the heading. */
+    serverName: String = "",
+    /** **change server**: back to connect to a server. Null where the screen
+     *  opened from who's watching to add an account (section 3.4.3): there it
+     *  has no change server, and BACK goes back to who's watching. */
+    onChangeServer: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsState()
 
@@ -56,6 +71,30 @@ fun DeviceCodeScreen(
         (state as? AuthUiState.Authenticated)?.let { onAuthenticated(it.accountId) }
     }
 
+    SignInContent(
+        state = state,
+        serverName = serverName,
+        onRetry = { viewModel.start() },
+        onChangeServer = onChangeServer?.let { go ->
+            {
+                // The code asked for is this server's: no more asking after it.
+                viewModel.cancel()
+                go()
+            }
+        },
+    )
+}
+
+/** Sign in on a TV as [state] has it: the heading with [serverName], the
+ *  codes, their failure with try again ([onRetry]), and change server where
+ *  [onChangeServer] is given. */
+@Composable
+internal fun SignInContent(
+    state: AuthUiState,
+    serverName: String,
+    onRetry: () -> Unit,
+    onChangeServer: (() -> Unit)?,
+) {
     ChinoPage {
         // Centred on the screen, which the shell lays out edge to edge.
         Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -63,10 +102,15 @@ fun DeviceCodeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+                // The screen's heading: chrome, in the mono face, lowercase,
+                // as connect to a server's.
                 Text(
-                    text = stringResource(R.string.auth_title),
-                    style = MaterialTheme.typography.headlineLarge,
+                    text = stringResource(R.string.auth_title, serverName),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = ChinoFg,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
                 )
                 // Crossfade the {Idle/Starting placeholder, QR, Error} states
                 // so the user doesn't see a hard pop from the dot to the full
@@ -88,83 +132,10 @@ fun DeviceCodeScreen(
                             modifier = Modifier.size(120.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            val infinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "auth_spin")
-                            val rotation by infinite.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 360f,
-                                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                    animation = androidx.compose.animation.core.tween(
-                                        durationMillis = 900,
-                                        easing = androidx.compose.animation.core.LinearEasing,
-                                    ),
-                                ),
-                                label = "auth_spin_rotation",
-                            )
-                            androidx.compose.foundation.Canvas(modifier = Modifier.size(48.dp)) {
-                                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    width = 4.dp.toPx(),
-                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                                )
-                                drawArc(
-                                    color = Color(0x33FFFFFF),
-                                    startAngle = 0f,
-                                    sweepAngle = 360f,
-                                    useCenter = false,
-                                    style = stroke,
-                                )
-                                drawArc(
-                                    color = ChinoAccent,
-                                    startAngle = rotation,
-                                    sweepAngle = 270f,
-                                    useCenter = false,
-                                    style = stroke,
-                                )
-                            }
+                            Spinner(sizeDp = 48, strokeDp = 4)
                         }
                     }
-                    is AuthUiState.WaitingForUser -> {
-                        // QR on the left, text-instructions stack on the right. The
-                        // verification_uri_complete encodes the user_code in the URL
-                        // querystring so scanning jumps straight to the consent
-                        // screen — no typing required. We still surface the URL +
-                        // chips next to it as a fallback for cameras-off contexts.
-                        val qrPayload = s.authorization.verificationUriComplete
-                            ?: s.authorization.verificationUri
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(20.dp),
-                        ) {
-                            androidx.compose.foundation.layout.Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(48.dp),
-                            ) {
-                                QrPanel(payload = qrPayload)
-                                Column(
-                                    horizontalAlignment = Alignment.Start,
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.auth_qr_or),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = s.authorization.verificationUri,
-                                        fontSize = 24.sp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.auth_enter_code),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    CodeChips(code = s.authorization.userCode)
-                                }
-                            }
-                            Text(
-                                text = stringResource(R.string.auth_waiting),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    is AuthUiState.WaitingForUser -> SignInWithCode(s.authorization)
                     is AuthUiState.Authenticated -> {
                         // nav handled in LaunchedEffect; render an empty box
                         // so the Crossfade has something to dissolve into
@@ -182,7 +153,7 @@ fun DeviceCodeScreen(
                                 color = MaterialTheme.colorScheme.error,
                                 textAlign = TextAlign.Center,
                             )
-                            ChinoButton(onClick = { viewModel.start() }) {
+                            ChinoButton(onClick = onRetry) {
                                 Text(text = stringResource(R.string.auth_retry))
                             }
                             // The server's code or status under details.
@@ -207,8 +178,120 @@ fun DeviceCodeScreen(
                         }
                     }
                 } }
+                if (onChangeServer != null) {
+                    ChangeServerButton(
+                        // The only thing to focus while the code waits, so it
+                        // has the focus (figure 3.7).
+                        takeFocus = state is AuthUiState.WaitingForUser,
+                        onClick = onChangeServer,
+                    )
+                }
             }
         }
+    }
+}
+
+/** The test tag of a box that holds one letter of the code. */
+internal const val CODE_BOX_TAG = "sign-in-code-box"
+
+/** The address of the sign-in's page that takes codes, as the screen shows it
+ *  to be typed on another device: without its https:// (figure 3.7). */
+internal fun addressToType(verificationUri: String): String =
+    verificationUri.trim().removePrefix("https://")
+
+/**
+ * Sign in with a code while it waits (figure 3.7): the picture code on the
+ * left; on the right the sentence, the address without its https://, the
+ * sentence that leads to the code, and the code a letter to a box; under them
+ * the loader with "Waiting for you to sign in…".
+ */
+@Composable
+internal fun SignInWithCode(authorization: DeviceAuthorization) {
+    // The verification_uri_complete holds the code, so a scan opens the
+    // sign-in with it filled in; the address and the code beside it are for
+    // typing on another device.
+    val qrPayload = authorization.verificationUriComplete ?: authorization.verificationUri
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(48.dp),
+        ) {
+            QrPanel(payload = qrPayload)
+            Column(
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_qr_or),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = addressToType(authorization.verificationUri),
+                    fontSize = 24.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(R.string.auth_enter_code),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CodeChips(code = authorization.userCode)
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Spinner(sizeDp = 16, strokeDp = 2)
+            Text(
+                text = stringResource(R.string.auth_waiting),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** **change server**, the design system's standard button, with the focus
+ *  where [takeFocus]. */
+@Composable
+private fun ChangeServerButton(takeFocus: Boolean, onClick: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(takeFocus) {
+        if (takeFocus) {
+            // A frame for the button to be placed first.
+            withFrameNanos { }
+            runCatching { requester.requestFocus() }
+        }
+    }
+    ChinoButton(onClick = onClick, modifier = Modifier.focusRequester(requester)) {
+        Text(text = stringResource(R.string.auth_change_server))
+    }
+}
+
+/** The app's loader: a ring that turns, its arc in the accent. */
+@Composable
+private fun Spinner(sizeDp: Int, strokeDp: Int) {
+    val infinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "auth_spin")
+    val rotation by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(
+                durationMillis = 900,
+                easing = androidx.compose.animation.core.LinearEasing,
+            ),
+        ),
+        label = "auth_spin_rotation",
+    )
+    androidx.compose.foundation.Canvas(modifier = Modifier.size(sizeDp.dp)) {
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = strokeDp.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawArc(color = Color(0x33FFFFFF), startAngle = 0f, sweepAngle = 360f, useCenter = false, style = stroke)
+        drawArc(color = ChinoAccent, startAngle = rotation, sweepAngle = 270f, useCenter = false, style = stroke)
     }
 }
 
@@ -232,23 +315,28 @@ private fun QrPanel(payload: String) {
 
 @Composable
 private fun CodeChips(code: String) {
-    // Render each character with comfortable spacing — easy to read across the room
-    // and helps the user re-locate their place if they look up at the screen mid-typing.
-    val chars = code.toCharArray()
-    androidx.compose.foundation.layout.Row(
+    // Each letter in a box of its own, large enough to read across the room;
+    // a dash between the halves stands between the boxes, in none
+    // (figure 3.7).
+    Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        chars.forEach { c ->
-            Surface(
-                shape = RectangleShape,
-                modifier = Modifier.size(width = 56.dp, height = 72.dp),
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = c.toString(),
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+        code.trim().forEach { c ->
+            if (c == '-') {
+                Text(text = "-", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = ChinoDim)
+            } else {
+                Surface(
+                    shape = RectangleShape,
+                    modifier = Modifier.size(width = 56.dp, height = 72.dp).testTag(CODE_BOX_TAG),
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = c.toString(),
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }

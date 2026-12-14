@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- app_name comes from the Gradle product flavors (beta / prod) — see app/build.gradle.kts. -->
 <resources>
-    <string name="auth_title">Connect your Chino account</string>
-    <string name="auth_instructions">On your phone or laptop, open</string>
-    <string name="auth_qr_or">Scan with your phone — or visit:</string>
+    <!-- Sign in with a code (figure 3.7): the server's name after "sign in to". -->
+    <string name="auth_title">sign in to %1$s</string>
+    <string name="auth_qr_or">Scan this with your phone\'s camera, or open</string>
     <string name="auth_qr_description">QR code to open the sign-in page on your phone</string>
-    <string name="auth_enter_code">and enter this code:</string>
-    <string name="auth_waiting">Waiting for confirmation…</string>
+    <string name="auth_enter_code">on a phone or a computer and enter</string>
+    <string name="auth_waiting">Waiting for you to sign in…</string>
+    <string name="auth_change_server">change server</string>
     <string name="auth_retry">try again</string>
 
     <string name="library_title">Recently added — Movies</string>

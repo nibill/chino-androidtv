@@ -1,5 +1,6 @@
 package cloud.nalet.chino.tv.ui.library
 
+import cloud.nalet.chino.tv.ui.search.SEARCH_PLACEHOLDER
 import cloud.nalet.chino.tv.ui.theme.CardPlace
 import cloud.nalet.chino.tv.ui.theme.cardWords
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -816,7 +817,7 @@ private fun TvSearchBar(
             modifier = Modifier.size(18.dp),
         )
         Text(
-            text = "Search movies, shows…",
+            text = SEARCH_PLACEHOLDER,
             color = ChinoFocus.text(ChinoMuted, focus.focused),
             fontSize = 16.sp,
         )

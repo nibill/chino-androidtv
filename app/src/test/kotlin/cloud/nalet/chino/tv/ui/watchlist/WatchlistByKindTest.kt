@@ -272,6 +272,13 @@ class WatchlistByKindTest {
     }
 
     @Test
+    fun `8_C1 the view's heading is watchlist`() {
+        show()
+        assertEquals(1, count("watchlist"))
+        assertEquals(0, count("your lists"))
+    }
+
+    @Test
     fun `8_C18 with the setting on each list shows its movies, then its shows, each from its own answer`() {
         show()
         assertEquals(1, count("movies · 2"))

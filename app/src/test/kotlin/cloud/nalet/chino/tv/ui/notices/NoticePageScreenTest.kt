@@ -198,7 +198,7 @@ class NoticePageScreenTest {
     @Test
     fun aNoticeAboutATitleOpensTheTitleFirst() {
         val go = show(both)
-        assertTrue(shows("Open"))
+        assertTrue(shows("open title"))
         assertTrue(!shows("open page"))
         press(Key.DirectionCenter)
         assertEquals(listOf("demo-sintel"), titles.toList())

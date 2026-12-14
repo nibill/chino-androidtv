@@ -89,8 +89,9 @@ class NoticesTest {
         assertEquals("1", badgeText(1))
         assertEquals("99", badgeText(99))
         assertEquals("99+", badgeText(100))
-        assertEquals("Notices", bellLabel(0))
-        assertEquals("Notices, 3 unread", bellLabel(3))
+        // 15.C1: the bell's words for a screen reader (15.9).
+        assertEquals("notifications", bellLabel(0))
+        assertEquals("notifications, 3 unread", bellLabel(3))
     }
 
     @Test

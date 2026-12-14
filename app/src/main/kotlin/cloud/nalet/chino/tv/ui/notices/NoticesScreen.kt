@@ -56,6 +56,14 @@ import cloud.nalet.chino.tv.data.ageText
 import cloud.nalet.chino.tv.data.auth.Account
 import cloud.nalet.chino.tv.data.fromText
 import cloud.nalet.chino.tv.data.OPEN_PAGE
+import cloud.nalet.chino.tv.data.NOTIFICATIONS_HEADING
+import cloud.nalet.chino.tv.data.NO_NOTIFICATIONS_YET
+import cloud.nalet.chino.tv.data.OPEN_TITLE
+import cloud.nalet.chino.tv.data.UNREAD
+import cloud.nalet.chino.tv.data.deleteLabel
+import cloud.nalet.chino.tv.ui.addons.EmptyState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import cloud.nalet.chino.tv.data.addons.Leads
 import cloud.nalet.chino.tv.data.noticeItemId
 import cloud.nalet.chino.tv.data.noticePage
@@ -227,7 +235,7 @@ private fun NoticesList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "notices",
+                    text = NOTIFICATIONS_HEADING,
                     style = MaterialTheme.typography.headlineMedium,
                     color = ChinoFg,
                     fontSize = 34.sp,
@@ -252,11 +260,10 @@ private fun NoticesList(
         // portal-api not answering: what was listed stays, or nothing.
         if (list != null && list.available && notices.isEmpty()) {
             item(key = "empty") {
-                Text(
-                    text = "No notices. An addon you use can tell you something here.",
-                    color = ChinoMuted,
-                    fontSize = 15.sp,
-                )
+                // The design system's empty state, across the rows' width.
+                Box(modifier = Modifier.fillMaxWidth(ROW_WIDTH)) {
+                    EmptyState(title = NO_NOTIFICATIONS_YET)
+                }
             }
         }
         itemsIndexed(notices, key = { _, notice -> notice.id }) { index, notice ->
@@ -284,8 +291,8 @@ private fun NoticesList(
 
 /**
  * One notice: a focusable card — an accent mark while unread, whom it is
- * from and when, its title and body as plain text, and "Open" when it is
- * about a title, else "open page" where it opens a page of its addon's
+ * from and when, its title and body as plain text, and "open title" when it is
+ * about a title ("open title"), else "open page" where it opens a page of its addon's
  * ([opensPage]) — with its Delete to the right. OK opens it; an OK held
  * opens it once.
  */
@@ -354,7 +361,7 @@ private fun NoticeRow(
                 }
                 // Where it leads: its title first, else its page.
                 val leads = when {
-                    noticeItemId(notice) != null -> "Open"
+                    noticeItemId(notice) != null -> OPEN_TITLE
                     opensPage -> OPEN_PAGE
                     else -> null
                 }
@@ -365,6 +372,8 @@ private fun NoticeRow(
             }
             Text(
                 text = title,
+                // A screen reader hears "unread" before an unread one's title.
+                modifier = if (unread) Modifier.semantics { contentDescription = "$UNREAD $title" } else Modifier,
                 color = if (unread) ChinoFg else ChinoFocus.title(ChinoText, focused),
                 fontSize = 17.sp,
                 fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
@@ -375,6 +384,6 @@ private fun NoticeRow(
                 Text(text = body, color = if (unread) ChinoText else ChinoFocus.text(ChinoMuted, focused), fontSize = 14.sp)
             }
         }
-        TvIconCell(icon = Lucide.Trash2, contentDescription = "Delete notice: $title", onClick = onDelete)
+        TvIconCell(icon = Lucide.Trash2, contentDescription = deleteLabel(title), onClick = onDelete)
     }
 }

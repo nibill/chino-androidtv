@@ -118,6 +118,11 @@ object Routes {
         "player/$itemId?fromStart=$fromStart&fromBinge=$fromBinge&resume=$resumeSec"
 }
 
+/** The server's name, as sign in names it: the host of its address, with
+ *  its port where it has one - "media.example.com". */
+internal fun serverName(baseUrl: String): String =
+    baseUrl.trim().substringAfter("://").substringBefore("/")
+
 /** Where a title page's play goes: the title (a series' episode) from
  *  [resumeSec], or from its beginning where that is 0 - start over, and a
  *  play with nothing to resume - never from a saved position the player
@@ -413,9 +418,14 @@ fun ChinoTvNavHost(container: AppContainer) {
             }
             screen(Routes.AUTH) {
                 val vm: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
+                // Opened from who's watching to add an account, it has no
+                // change server, and BACK goes back there (section 3.4.3).
+                val fromWhosWatching = navController.previousBackStackEntry?.destination?.route == Routes.PICKER
                 DeviceCodeScreen(
                     viewModel = vm,
                     onAuthenticated = { accountId -> navController.startOverAt(Routes.LIBRARY, accountId) },
+                    serverName = serverName(container.serverConfig.baseUrl),
+                    onChangeServer = if (fromWhosWatching) null else { { navController.navigate(Routes.SERVER) } },
                 )
             }
             screen(Routes.LIBRARY) {

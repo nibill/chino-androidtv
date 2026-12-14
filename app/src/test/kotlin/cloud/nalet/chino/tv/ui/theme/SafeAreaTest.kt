@@ -143,10 +143,10 @@ class SafeAreaTest {
         shellControl("Account", Rect(60f, 0f, 960f, 47f))
         // The search field a gutter past the rail's line, the account a
         // gutter from the right edge (12 of the TV's dp, chino-web's 16 px).
-        assertEquals(72f, dp(compose.onNode(hasText("Search movies, shows…")).fetchSemanticsNode().boundsInRoot).left, 0.5f)
+        assertEquals(72f, dp(compose.onNode(hasText("search movies, shows and people…")).fetchSemanticsNode().boundsInRoot).left, 0.5f)
         assertEquals(948f, dp(compose.onNode(hasContentDescription("Account")).fetchSemanticsNode().boundsInRoot).right, 0.5f)
         // The search field, a row: its ring inside its edge, 2 % growth.
-        val search = reach(compose.onNode(hasText("Search movies, shows…")), 1.02f, ringOutside = false)
+        val search = reach(compose.onNode(hasText("search movies, shows and people…")), 1.02f, ringOutside = false)
         assertTrue("search reaches $search", search.left >= 60f && search.top >= 0f && search.bottom <= 47f)
     }
 

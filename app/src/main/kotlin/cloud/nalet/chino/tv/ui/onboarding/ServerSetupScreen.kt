@@ -46,12 +46,15 @@ import cloud.nalet.chino.tv.ui.theme.FocusKind
 import cloud.nalet.chino.tv.ui.theme.focusStyle
 import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.ChinoAccent
+import cloud.nalet.chino.tv.ui.theme.ChinoBg
+import cloud.nalet.chino.tv.ui.theme.ChinoDim
+import cloud.nalet.chino.tv.ui.theme.ChinoText
 import cloud.nalet.chino.tv.ui.theme.ChinoBorder
 import cloud.nalet.chino.tv.ui.theme.ChinoMuted
 import cloud.nalet.chino.tv.ui.theme.ChinoSurface
 
 /**
- * First-run "connect to your server" screen for the neutral self-host client.
+ * First-run "connect to a server" screen for the neutral self-host client.
  * The user types their server address (on-screen keyboard), or one-taps the
  * build-flavor preset / a recent. On submit the VM probes the server and, on
  * success, persists the config and advances to device-flow sign-in.
@@ -91,24 +94,30 @@ fun ServerSetupScreen(
                     fontSize = 28.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
-                    text = "Enter the address of your Chino server.",
-                    color = ChinoMuted,
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center,
-                )
+                // The design system's field: its label over the input, its
+                // hint under it (figure 3.4).
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(text = SERVER_ADDRESS_LABEL, color = ChinoText, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    UrlField(
+                        value = url,
+                        onChange = { url = it },
+                        onSubmit = { viewModel.connect(url) },
+                        enabled = !probing,
+                    )
+                    Text(text = SERVER_ADDRESS_HINT, color = ChinoMuted, fontSize = 13.sp)
+                }
 
-                UrlField(
-                    value = url,
-                    onChange = { url = it },
-                    onSubmit = { viewModel.connect(url) },
-                    enabled = !probing,
-                )
-
+                // connect, the screen's one primary button.
                 ChinoButton(
                     onClick = { viewModel.connect(url) },
                     enabled = !probing && url.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
+                    container = ChinoAccent,
+                    content = ChinoBg,
+                    filled = true,
                 ) {
                     Text(text = if (probing) "connecting…" else "connect")
                 }
@@ -170,9 +179,15 @@ fun ServerSetupScreen(
 }
 
 /** The server screen's heading: "change server" from Settings, "connect to
- *  your server" on the first run. */
+ *  a server" on the first run (figure 3.4). */
 internal fun serverSetupHeading(changeServer: Boolean): String =
-    if (changeServer) "change server" else "connect to your server"
+    if (changeServer) "change server" else "connect to a server"
+
+/** The field's label, its hint, and the example it shows until something is
+ *  typed (section 3.3.3). */
+internal const val SERVER_ADDRESS_LABEL = "Server address"
+internal const val SERVER_ADDRESS_HINT = "The app adds https:// when you leave it out."
+internal const val SERVER_ADDRESS_PLACEHOLDER = "media.example.com"
 
 @Composable
 private fun UrlField(
@@ -192,7 +207,7 @@ private fun UrlField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(42.dp)
             .focusStyle(focus, FocusKind.Row, surface = ChinoSurface)
             .border(1.dp, ChinoBorder, RectangleShape)
             .padding(horizontal = 14.dp),
@@ -217,10 +232,10 @@ private fun UrlField(
             )
             if (value.isEmpty()) {
                 Text(
-                    // Neutral placeholder — no operator-specific URL on the
-                    // store build.
-                    text = "https://media.example.com",
-                    color = ChinoFocus.text(ChinoMuted, focus.focused),
+                    // An example, in the dim colour of a placeholder - no
+                    // operator's address on the store build.
+                    text = SERVER_ADDRESS_PLACEHOLDER,
+                    color = ChinoFocus.text(ChinoDim, focus.focused),
                     fontSize = 16.sp,
                 )
             }

@@ -105,8 +105,20 @@ fun badgeText(unread: Int): String = when {
     else -> unread.toString()
 }
 
-/** What the bell is called to a screen reader. */
-fun bellLabel(unread: Int): String = if (unread > 0) "Notices, $unread unread" else "Notices"
+/** What the bell is called to a screen reader (15.9). */
+fun bellLabel(unread: Int): String = if (unread > 0) "notifications, $unread unread" else "notifications"
+
+/** The words of the notifications screen (15.9): its heading, where a
+ *  notification about a title leads, what a screen reader hears before an
+ *  unread one's title, and what it hears for its delete. */
+const val NOTIFICATIONS_HEADING = "notifications"
+const val OPEN_TITLE = "open title"
+const val UNREAD = "unread"
+fun deleteLabel(title: String): String = "delete notification: $title"
+
+/** The screen with nothing in it: the design system's empty state, with
+ *  nothing under it (15.C2). */
+const val NO_NOTIFICATIONS_YET = "no notifications yet"
 
 /** Whom a notice is from: its addon's title, else its key. */
 fun fromText(n: Notice): String = n.addonTitle.trim().ifEmpty { n.addon.ifEmpty { "An addon" } }

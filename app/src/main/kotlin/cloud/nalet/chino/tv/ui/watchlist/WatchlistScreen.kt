@@ -99,6 +99,9 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Trash2
 
+/** The view's heading (8.C1). */
+internal const val WATCHLIST_HEADING = "watchlist"
+
 /**
  * The watchlist HUB — the cross-client lists surface (web WatchlistSection /
  * mobile WatchlistScreen parity). Hub = one horizontal shelf per list
@@ -309,7 +312,7 @@ private fun HubContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "your lists",
+                text = WATCHLIST_HEADING,
                 style = MaterialTheme.typography.headlineMedium,
                 color = ChinoFg,
                 fontSize = 34.sp,
