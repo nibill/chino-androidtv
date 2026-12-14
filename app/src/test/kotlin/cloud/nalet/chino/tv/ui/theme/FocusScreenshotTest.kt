@@ -148,6 +148,18 @@ class FocusScreenshotTest {
     // label at rest, filled amber with a dark label on focus, the ring around.
     @Test fun dangerButtonAtRest() = shot("focus_button_danger_rest") { Danger(focus = null) }
     @Test fun dangerButtonFocused() = shot("focus_button_danger_focused", focus = 1) { Danger(focus = it) }
+    // The quiet button, for an action beside the content (mark all read):
+    // no fill and no border at rest, the focused surface, the ring and the
+    // growth on focus.
+    @Test fun quietButtonAtRest() = shot("focus_button_quiet_rest") { Quiet(focus = null) }
+    @Test fun quietButtonFocused() = shot("focus_button_quiet_focused", focus = 1) { Quiet(focus = it) }
+    // A filled button that can't be pressed yet: the whole of it at 45 %,
+    // its colours its own (connect before an address is typed).
+    @Test fun filledButtonDisabled() = shot("focus_button_filled_disabled", remote = false) {
+        Box(Modifier.width(400.dp)) {
+            ChinoButton(onClick = {}, filled = true, container = ChinoAccent, content = ChinoBg, enabled = false) { Text("connect") }
+        }
+    }
     // The question before a list is deleted: cancel with the focus first,
     // the danger button beside it.
     @Test fun deleteListQuestion() = shot("watchlist_delete_list_focused") {
@@ -362,6 +374,15 @@ class FocusScreenshotTest {
                 }
             }
             Box(Modifier.requester(focus, 2)) { ChinoButton(onClick = {}) { Text("trailer") } }
+        }
+    }
+
+    @Composable
+    private fun Quiet(focus: Pair<Int, FocusRequester>?) {
+        // The notifications' heading row: mark all read beside a plain one.
+        Row(horizontalArrangement = Arrangement.spacedBy(ChinoFocus.Room)) {
+            Box(Modifier.requester(focus, 0)) { ChinoButton(onClick = {}) { Text("cancel") } }
+            Box(Modifier.requester(focus, 1)) { ChinoQuietButton(onClick = {}) { Text("mark all read") } }
         }
     }
 

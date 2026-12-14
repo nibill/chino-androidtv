@@ -7,7 +7,8 @@ import cloud.nalet.chino.tv.ui.theme.rememberItemFocus
 import cloud.nalet.chino.tv.ui.theme.focusStyle
 import cloud.nalet.chino.tv.ui.theme.FocusKind
 import cloud.nalet.chino.tv.ui.theme.ChinoFocus
-import cloud.nalet.chino.tv.ui.theme.ChinoButton
+import cloud.nalet.chino.tv.ui.theme.ChinoQuietButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -243,7 +244,8 @@ private fun NoticesList(
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (unread > 0) {
-                    ChinoButton(
+                    // The design system's quiet button (15.C1).
+                    ChinoQuietButton(
                         onClick = {
                             readAllPressed = true
                             onReadAll()
@@ -292,7 +294,7 @@ private fun NoticesList(
 /**
  * One notice: a focusable card — an accent mark while unread, whom it is
  * from and when, its title and body as plain text, and "open title" when it is
- * about a title ("open title"), else "open page" where it opens a page of its addon's
+ * about a title, else "open page" where it opens a page of its addon's
  * ([opensPage]) — with its Delete to the right. OK opens it; an OK held
  * opens it once.
  */
@@ -356,7 +358,8 @@ private fun NoticeRow(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (age.isNotEmpty()) {
-                    Text(text = "·", color = meta, fontSize = 13.sp)
+                    // Between the two for the eye; a screen reader skips it.
+                    Text(text = "·", color = meta, fontSize = 13.sp, modifier = Modifier.clearAndSetSemantics { })
                     Text(text = age, color = meta, fontSize = 13.sp, maxLines = 1)
                 }
                 // Where it leads: its title first, else its page.
@@ -370,16 +373,19 @@ private fun NoticeRow(
                     Text(text = leads, color = ChinoAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
-            Text(
-                text = title,
-                // A screen reader hears "unread" before an unread one's title.
-                modifier = if (unread) Modifier.semantics { contentDescription = "$UNREAD $title" } else Modifier,
-                color = if (unread) ChinoFg else ChinoFocus.title(ChinoText, focused),
-                fontSize = 17.sp,
-                fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // A screen reader hears "unread" before an unread one's title,
+            // and the title once (15.9).
+            Box {
+                if (unread) Box(Modifier.size(0.dp).semantics { contentDescription = UNREAD })
+                Text(
+                    text = title,
+                    color = if (unread) ChinoFg else ChinoFocus.title(ChinoText, focused),
+                    fontSize = 17.sp,
+                    fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (body.isNotEmpty()) {
                 Text(text = body, color = if (unread) ChinoText else ChinoFocus.text(ChinoMuted, focused), fontSize = 14.sp)
             }

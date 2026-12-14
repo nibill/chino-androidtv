@@ -153,7 +153,14 @@ internal fun SignInContent(
                                 color = MaterialTheme.colorScheme.error,
                                 textAlign = TextAlign.Center,
                             )
-                            ChinoButton(onClick = onRetry) {
+                            // After a code that failed, try again has the
+                            // focus; change server stays under it (3.C25).
+                            val retry = remember { FocusRequester() }
+                            LaunchedEffect(s) {
+                                withFrameNanos { }
+                                runCatching { retry.requestFocus() }
+                            }
+                            ChinoButton(onClick = onRetry, modifier = Modifier.focusRequester(retry)) {
                                 Text(text = stringResource(R.string.auth_retry))
                             }
                             // The server's code or status under details.
@@ -194,10 +201,12 @@ internal fun SignInContent(
 /** The test tag of a box that holds one letter of the code. */
 internal const val CODE_BOX_TAG = "sign-in-code-box"
 
+private val HTTPS = Regex("^https://", RegexOption.IGNORE_CASE)
+
 /** The address of the sign-in's page that takes codes, as the screen shows it
  *  to be typed on another device: without its https:// (figure 3.7). */
 internal fun addressToType(verificationUri: String): String =
-    verificationUri.trim().removePrefix("https://")
+    verificationUri.trim().replaceFirst(HTTPS, "")
 
 /**
  * Sign in with a code while it waits (figure 3.7): the picture code on the

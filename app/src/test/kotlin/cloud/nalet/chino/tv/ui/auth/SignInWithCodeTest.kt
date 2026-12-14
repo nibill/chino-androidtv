@@ -13,6 +13,7 @@ import cloud.nalet.chino.tv.data.auth.DeviceAuthorization
 import cloud.nalet.chino.tv.ui.navigation.serverName
 import cloud.nalet.chino.tv.ui.theme.ChinoTvTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,6 +81,9 @@ class SignInWithCodeTest {
         assertEquals(1, count(hasText("auth.example.com/device")))
         assertEquals(0, count(hasText("https://", substring = true)))
         assertEquals("auth.example.com/device", addressToType("https://auth.example.com/device"))
+        // In whatever case the server writes it.
+        assertEquals("auth.example.com/device", addressToType("HTTPS://auth.example.com/device"))
+        assertEquals("auth.example.com/device", addressToType("Https://auth.example.com/device"))
         // Only its https://: another scheme stays, as it is needed to type it.
         assertEquals("http://auth.example.com/device", addressToType("http://auth.example.com/device"))
     }
@@ -113,10 +117,27 @@ class SignInWithCodeTest {
     }
 
     @Test
-    fun `the server's name is the host of its address`() {
+    fun `3_C24 the server's name is the host of its address, with a port that isn't the default`() {
         assertEquals("media.example.com", serverName("https://media.example.com"))
         assertEquals("media.example.com", serverName("https://media.example.com/api/"))
         assertEquals("media.example.com:8443", serverName("https://media.example.com:8443"))
+        assertEquals("media.example.com:8443", serverName("https://media.example.com:8443/api"))
+        assertEquals("media.example.com", serverName("https://media.example.com:443/api"))
+        assertEquals("media.example.com", serverName("http://media.example.com:80"))
+        assertEquals("media.example.com:8080", serverName("http://media.example.com:8080/api"))
+        assertEquals("media.example.com:80", serverName("https://media.example.com:80"))
+    }
+
+    @Test
+    fun `3_C25 after a code that failed try again has the focus and change server stays under it`() {
+        show(AuthUiState.Error("The code expired."), changeServer = {})
+        compose.mainClock.advanceTimeBy(500)
+        val retry = isFocused() and hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(hasText("try again"))
+        assertEquals(1, count(retry))
+        assertEquals(0, count(isFocused() and androidx.compose.ui.test.hasAnyDescendant(hasText("change server"))))
+        val retryBottom = compose.onNode(hasText("try again"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.bottom
+        val changeTop = compose.onNode(hasText("change server"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+        assertTrue("change server ($changeTop) under try again ($retryBottom)", changeTop >= retryBottom)
     }
 
     /** The remote's input: a TV is in keyboard mode. */

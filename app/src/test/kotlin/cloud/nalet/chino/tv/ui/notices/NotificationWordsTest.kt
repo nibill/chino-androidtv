@@ -28,6 +28,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.semantics.getOrNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,9 +70,9 @@ class NotificationWordsTest {
         }.build(),
     ).create(ChinoApi::class.java)
 
-    private fun notice(id: String, title: String, itemId: String = "", readAt: String? = null) =
+    private fun notice(id: String, title: String, itemId: String = "", readAt: String? = null, link: String = "") =
         """{"id":"$id","addon":"subtitles","addonTitle":"subtitles","addonIcon":"puzzle","title":"$title","body":"",""" +
-            """"link":"","itemId":"$itemId","createdAt":"2026-12-10T22:56:08Z",""" +
+            """"link":"$link","itemId":"$itemId","createdAt":"2026-12-10T22:56:08Z",""" +
             """"readAt":${readAt?.let { "\"$it\"" } ?: "null"}}"""
 
     private fun show(vararg notices: String) {
@@ -106,15 +107,44 @@ class NotificationWordsTest {
         assertEquals(0, count(hasText("notices")))
         assertEquals("one about a title leads to it", 1, count(hasText("open title")))
         assertEquals(0, count(hasText("Open")))
+        // A screen reader hears "unread", then the title once; no "·".
+        val heard = heard()
+        assertEquals("unread once, for the unread one alone", 1, heard.count { it == "unread" })
+        assertEquals("the title once", 1, heard.count { it == "German subtitles are ready" })
         assertEquals(
-            "a screen reader hears unread before an unread title",
-            1,
-            count(hasContentDescription("unread German subtitles are ready")),
+            "unread right before its title",
+            heard.indexOf("unread") + 1,
+            heard.indexOf("German subtitles are ready"),
         )
-        assertEquals("not before a read one's", 0, count(hasContentDescription("unread A note read before")))
+        assertEquals("a read one's title once", 1, heard.count { it == "A note read before" })
+        assertEquals("nothing unread before a read one", false, heard.getOrNull(heard.indexOf("A note read before") - 1) == "unread")
+        assertEquals(0, count(hasContentDescription("unread German subtitles are ready")))
+        assertEquals("the dot between sender and age is not read", 0, heard.count { it.contains("·") })
         assertEquals(1, count(hasContentDescription("delete notification: German subtitles are ready")))
         assertEquals(1, count(hasContentDescription("delete notification: A note read before")))
         assertEquals(0, count(hasContentDescription("Delete notice", substring = true)))
+    }
+
+    @Test
+    fun `15_C14 a link to the outside is shown without words under it`() {
+        show(
+            notice("00000003-0000-4000-8000-000000000003", "Read more outside", link = "https://example.org/more"),
+        )
+        assertEquals(1, count(hasText("Read more outside")))
+        assertEquals(0, count(hasText("open title")))
+        assertEquals(0, count(hasText("open page")))
+        assertEquals(0, count(hasText("open link")))
+    }
+
+    /** What a screen reader goes through, in order: each node's words. */
+    private fun heard(): List<String> =
+        compose.onAllNodes(androidx.compose.ui.test.isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { root -> walk(root) }
+
+    private fun walk(node: androidx.compose.ui.semantics.SemanticsNode): List<String> {
+        val own = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() +
+            node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text }
+        return own + node.children.flatMap { walk(it) }
     }
 
     @Test

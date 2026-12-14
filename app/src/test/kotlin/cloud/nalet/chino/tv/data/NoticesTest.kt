@@ -103,9 +103,16 @@ class NoticesTest {
         assertEquals("5m", ageText("2026-10-05T07:55:00Z", now, utc))
         assertEquals("3h", ageText("2026-10-05T05:00:00Z", now, utc))
         assertEquals("2d", ageText("2026-10-03T08:00:00Z", now, utc))
-        assertEquals("Sep 12", ageText("2026-09-12T08:00:00Z", now, utc))
+        // 15.9: from a week on, day first; the year only when it is another.
+        assertEquals("12 Sep", ageText("2026-09-12T08:00:00Z", now, utc))
+        assertEquals("28 Oct", ageText("2026-10-28T08:00:00Z", now + 30 * 86_400_000L, utc))
+        assertEquals("12 Sep 2025", ageText("2025-09-12T08:00:00Z", now, utc))
         // The date is the viewer's: late on the 12th in UTC is the 13th in Tokyo.
-        assertEquals("Sep 13", ageText("2026-09-12T23:30:00Z", now, TimeZone.getTimeZone("Asia/Tokyo")))
+        assertEquals("13 Sep", ageText("2026-09-12T23:30:00Z", now, TimeZone.getTimeZone("Asia/Tokyo")))
+        // The year is the viewer's too: New Year's Eve in UTC is next year's day in Tokyo.
+        val newYear = rfc3339Millis("2027-01-20T08:00:00Z")!!
+        assertEquals("31 Dec 2026", ageText("2026-12-31T12:00:00Z", newYear, utc))
+        assertEquals("1 Jan", ageText("2026-12-31T23:30:00Z", newYear, TimeZone.getTimeZone("Asia/Tokyo")))
         // A clock a little ahead of the server's is now, not "-1m".
         assertEquals("now", ageText("2026-10-05T08:00:40Z", now, utc))
         assertEquals("", ageText("not a time", now, utc))

@@ -114,7 +114,8 @@ fun ServerSetupScreen(
                 ChinoButton(
                     onClick = { viewModel.connect(url) },
                     enabled = !probing && url.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
+                    // The design system's large button: 42 dp high (figure 3.4).
+                    modifier = Modifier.fillMaxWidth().height(CONNECT_HEIGHT),
                     container = ChinoAccent,
                     content = ChinoBg,
                     filled = true,
@@ -194,6 +195,9 @@ internal fun serverSetupHeading(changeServer: Boolean): String =
 internal const val SERVER_ADDRESS_LABEL = "Server address"
 internal const val SERVER_ADDRESS_HINT = "The app adds https:// when you leave it out."
 internal const val SERVER_ADDRESS_PLACEHOLDER = "media.example.com"
+
+/** connect's height, the design system's large button's. */
+internal val CONNECT_HEIGHT = 42.dp
 
 @Composable
 private fun UrlField(

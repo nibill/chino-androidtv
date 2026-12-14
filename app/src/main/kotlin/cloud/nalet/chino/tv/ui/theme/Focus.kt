@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -432,7 +433,9 @@ fun ChinoButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.focusStyle(focus, kind, ringGap = ringGap),
+        modifier = modifier
+            .focusStyle(focus, kind, ringGap = ringGap)
+            .then(if (filled && !enabled) Modifier.alpha(DISABLED_ALPHA) else Modifier),
         enabled = enabled,
         // The growth and the ring are the focus style's.
         scale = ButtonDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 1f),
@@ -445,15 +448,15 @@ fun ChinoButton(
             focusedContainerColor = if (filled) container else ChinoFocus.Surface,
             focusedContentColor = if (filled) content else ChinoFocus.title(content.copy(alpha = 1f), focused = true),
         ).let { colors ->
-            // A filled button that can't be pressed yet stays itself, dimmed,
-            // as the design system dims a disabled button.
+            // A filled button that can't be pressed yet stays itself; the
+            // whole button is dimmed below, as the design system dims one.
             if (filled) {
                 ButtonDefaults.colors(
                     containerColor = container,
                     contentColor = content,
                     focusedContainerColor = container,
                     focusedContentColor = content,
-                    disabledContainerColor = container.copy(alpha = 0.4f),
+                    disabledContainerColor = container,
                     disabledContentColor = content,
                 )
             } else {
@@ -464,6 +467,35 @@ fun ChinoButton(
         // Its label in the mono face, as all chrome is (the design system's
         // voice): lowercase, names and codes inside keeping their case.
         content = { ProvideTextStyle(MaterialTheme.typography.labelLarge.copy(fontFamily = ChinoMonoFamily)) { body() } },
+    )
+}
+
+/** How much of a button that can't be pressed shows: the design system's
+ *  disabled button, at 45 % opacity. */
+const val DISABLED_ALPHA = 0.45f
+
+/**
+ * The design system's quiet button, for an action beside the content rather
+ * than the page's own: no fill and no border at rest, its label in fg-2; on
+ * focus the focused surface, the brightest label, and the focus style's ring
+ * and growth as every button.
+ */
+@Composable
+fun ChinoQuietButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    focus: ItemFocus = rememberItemFocus(),
+    body: @Composable RowScope.() -> Unit,
+) {
+    ChinoButton(
+        onClick = onClick,
+        modifier = modifier,
+        container = Color.Transparent,
+        content = ChinoText,
+        enabled = enabled,
+        focus = focus,
+        body = body,
     )
 }
 

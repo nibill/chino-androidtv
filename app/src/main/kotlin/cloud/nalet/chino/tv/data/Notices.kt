@@ -197,8 +197,8 @@ private const val DAY = 24 * HOUR
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 /** When a notice came, short: now, 5m, 3h, 2d — and from a week on its date
- *  in [zone], as the profile's history writes one ("Sep 12"). "" for a time
- *  that is none. */
+ *  in [zone], day first, "28 Oct", with the year when it came in another year
+ *  than [now]'s, "12 Sep 2025" (15.9). "" for a time that is none. */
 fun ageText(createdAt: String, now: Long, zone: TimeZone = TimeZone.getDefault()): String {
     val t = rfc3339Millis(createdAt) ?: return ""
     val ago = now - t
@@ -207,9 +207,13 @@ fun ageText(createdAt: String, now: Long, zone: TimeZone = TimeZone.getDefault()
         ago < HOUR -> "${ago / MINUTE}m"
         ago < DAY -> "${ago / HOUR}h"
         ago < 7 * DAY -> "${ago / DAY}d"
-        else -> Calendar.getInstance(zone).run {
-            timeInMillis = t
-            "${MONTHS[get(Calendar.MONTH)]} ${get(Calendar.DAY_OF_MONTH)}"
+        else -> {
+            val thisYear = Calendar.getInstance(zone).run { timeInMillis = now; get(Calendar.YEAR) }
+            Calendar.getInstance(zone).run {
+                timeInMillis = t
+                val day = "${get(Calendar.DAY_OF_MONTH)} ${MONTHS[get(Calendar.MONTH)]}"
+                if (get(Calendar.YEAR) == thisYear) day else "$day ${get(Calendar.YEAR)}"
+            }
         }
     }
 }

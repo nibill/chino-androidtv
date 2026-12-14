@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -118,10 +119,33 @@ object Routes {
         "player/$itemId?fromStart=$fromStart&fromBinge=$fromBinge&resume=$resumeSec"
 }
 
-/** The server's name, as sign in names it: the host of its address, with
- *  its port where it has one - "media.example.com". */
-internal fun serverName(baseUrl: String): String =
-    baseUrl.trim().substringAfter("://").substringBefore("/")
+/** The server's name, as sign in names it (3.C24): the host of its address,
+ *  with its port where that isn't the default one - "media.example.com",
+ *  "media.example.com:8443". */
+internal fun serverName(baseUrl: String): String {
+    val url = baseUrl.trim()
+    val scheme = url.substringBefore("://", "").lowercase()
+    val hostPort = url.substringAfter("://").substringBefore("/")
+    val default = when (scheme) {
+        "https" -> ":443"
+        "http" -> ":80"
+        else -> null
+    }
+    return if (default != null && hostPort.endsWith(default)) hostPort.removeSuffix(default) else hostPort
+}
+
+/**
+ * Sign in's **change server** (sections 3.4.1 and 3.4.3): none where sign in
+ * opened from who's watching to add an account, as BACK goes back there;
+ * with an account on the device - one that must sign in again - settings'
+ * change server, which removes the accounts of the server being left (3.C23);
+ * with nobody signed in, connect to a server.
+ */
+internal fun signInChangeServer(nav: NavController, accountsOnDevice: Boolean): (() -> Unit)? = when {
+    nav.previousBackStackEntry?.destination?.route == Routes.PICKER -> null
+    accountsOnDevice -> { { nav.navigate(Routes.SERVER_CHANGE) } }
+    else -> { { nav.navigate(Routes.SERVER) } }
+}
 
 /** Where a title page's play goes: the title (a series' episode) from
  *  [resumeSec], or from its beginning where that is 0 - start over, and a
@@ -418,14 +442,12 @@ fun ChinoTvNavHost(container: AppContainer) {
             }
             screen(Routes.AUTH) {
                 val vm: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
-                // Opened from who's watching to add an account, it has no
-                // change server, and BACK goes back there (section 3.4.3).
-                val fromWhosWatching = navController.previousBackStackEntry?.destination?.route == Routes.PICKER
+                val accounts by container.accountStore.snapshots.collectAsState(initial = snapshot)
                 DeviceCodeScreen(
                     viewModel = vm,
                     onAuthenticated = { accountId -> navController.startOverAt(Routes.LIBRARY, accountId) },
                     serverName = serverName(container.serverConfig.baseUrl),
-                    onChangeServer = if (fromWhosWatching) null else { { navController.navigate(Routes.SERVER) } },
+                    onChangeServer = signInChangeServer(navController, accountsOnDevice = accounts.accounts.isNotEmpty()),
                 )
             }
             screen(Routes.LIBRARY) {
