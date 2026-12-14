@@ -29,7 +29,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -435,7 +434,10 @@ fun ChinoButton(
         onClick = onClick,
         modifier = modifier
             .focusStyle(focus, kind, ringGap = ringGap)
-            .then(if (filled && !enabled) Modifier.alpha(DISABLED_ALPHA) else Modifier),
+            // One layer whatever the state: a layer added and taken away
+            // as the button turns pressable left a device drawing it
+            // without its ring.
+            .graphicsLayer { alpha = if (filled && !enabled) DISABLED_ALPHA else 1f },
         enabled = enabled,
         // The growth and the ring are the focus style's.
         scale = ButtonDefaults.scale(scale = 1f, focusedScale = 1f, pressedScale = 1f),
