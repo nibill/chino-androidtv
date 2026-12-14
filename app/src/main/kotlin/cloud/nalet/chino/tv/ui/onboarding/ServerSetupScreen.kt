@@ -119,7 +119,13 @@ fun ServerSetupScreen(
                     content = ChinoBg,
                     filled = true,
                 ) {
-                    Text(text = if (probing) "connecting…" else "connect")
+                    // Its name in the middle, as the design system's button
+                    // across the width has it.
+                    Text(
+                        text = if (probing) "connecting…" else "connect",
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
 
                 if (viewModel.presetUrl.isNotBlank() && url.trim() != viewModel.presetUrl) {

@@ -444,7 +444,22 @@ fun ChinoButton(
             contentColor = content,
             focusedContainerColor = if (filled) container else ChinoFocus.Surface,
             focusedContentColor = if (filled) content else ChinoFocus.title(content.copy(alpha = 1f), focused = true),
-        ),
+        ).let { colors ->
+            // A filled button that can't be pressed yet stays itself, dimmed,
+            // as the design system dims a disabled button.
+            if (filled) {
+                ButtonDefaults.colors(
+                    containerColor = container,
+                    contentColor = content,
+                    focusedContainerColor = container,
+                    focusedContentColor = content,
+                    disabledContainerColor = container.copy(alpha = 0.4f),
+                    disabledContentColor = content,
+                )
+            } else {
+                colors
+            }
+        },
         contentPadding = contentPadding,
         // Its label in the mono face, as all chrome is (the design system's
         // voice): lowercase, names and codes inside keeping their case.
