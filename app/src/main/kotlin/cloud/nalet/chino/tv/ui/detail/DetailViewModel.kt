@@ -475,6 +475,25 @@ class DetailViewModel(
         }
     }
 
+    /** "mark again" answered with Today (16.C30): the plain call, as a first
+     *  mark sends it; the server adds a viewing and the mark stays on. [ids]
+     *  as in [markWatchedOn]. */
+    fun markAgainToday(ids: List<String>?) {
+        val ready = _state.value as? DetailUiState.Ready ?: return
+        val holder = ids?.firstOrNull() ?: ready.item.id
+        telemetry.event(
+            if (ids == null) "watched_toggle" else "episode_watched_toggle",
+            itemId = holder,
+            extra = mapOf("watched" to "true", "again" to "true"),
+        )
+        viewModelScope.launch {
+            runCatching {
+                val account = writesUnder.account() ?: return@runCatching
+                api.postWatched(holder, account)
+            }
+        }
+    }
+
     /** Today where the TV is: the last day a mark can be given. */
     fun today(): Day {
         val c = Calendar.getInstance(TimeZone.getTimeZone(zone)).apply { timeInMillis = now() }
