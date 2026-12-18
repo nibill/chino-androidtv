@@ -29,6 +29,7 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Repeat
 
 /*
  * The title actions every chino app has (docs/chino, title actions): add to
@@ -66,6 +67,9 @@ fun addToListName(inWatchlist: Boolean): String = if (inWatchlist) "in your Watc
 
 /** What screen readers call the watched toggle. */
 fun watchedName(watched: Boolean): String = if (watched) "watched" else "mark as watched"
+
+/** What screen readers call the action that logs another viewing (16.C30). */
+const val MARK_AGAIN = "mark again"
 
 /** What screen readers call the liked toggle. */
 fun likedName(liked: Boolean): String = if (liked) "liked" else "like"
@@ -165,6 +169,20 @@ internal fun TitleToggle(
 @Composable
 internal fun WatchedToggle(watched: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) =
     TitleToggle(watched, Lucide.Check, Lucide.Check, TitleActionLook.Watched, watchedName(watched), onToggle, modifier)
+
+/** Mark again (16.C30): beside the watched control of a marked title or
+ *  episode, an icon on the plain surface; it asks the day as a first mark does. */
+@Composable
+internal fun MarkAgainButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    ChinoButton(
+        onClick = onClick,
+        modifier = modifier.size(TitleActionLook.Size),
+        container = TitleActionLook.OffFill,
+        content = TitleActionLook.OffContent,
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Icon(Lucide.Repeat, contentDescription = MARK_AGAIN, modifier = Modifier.size(TitleActionLook.IconSize))
+    }
 
 /** Liked: a heart, outlined, or dark on the design system's red. */
 @Composable

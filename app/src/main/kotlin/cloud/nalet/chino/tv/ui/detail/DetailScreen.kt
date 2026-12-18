@@ -162,11 +162,16 @@ fun DetailScreen(
     // Non-null while the question is open: the episode row's file's ids, or
     // an empty list for the title.
     var markDayFor by remember { mutableStateOf<List<String>?>(null) }
+    // The question was opened by "mark again": Today then logs a viewing
+    // and leaves the mark on (16.C30).
+    var markingAgain by remember { mutableStateOf(false) }
     val onToggleEpisodeWatched = remember(viewModel) {
         { ids: List<String>, watched: Boolean ->
+            markingAgain = false
             if (watched) markDayFor = ids else viewModel.toggleEpisodeWatched(ids, false)
         }
     }
+    val onMarkEpisodeAgain = remember(viewModel) { { ids: List<String> -> markingAgain = true; markDayFor = ids } }
     val onToggleEpisodeWatchlist = remember(viewModel) { { id: String -> viewModel.toggleEpisodeWatchlist(id) } }
     val lists by viewModel.lists.collectAsState()
     val memberships by viewModel.memberships.collectAsState()
@@ -225,8 +230,13 @@ fun DetailScreen(
                 onToggleWatchlist = { viewModel.toggleWatchlist(it) },
                 onOpenListPicker = { listPickerTarget = viewModel.displayItemId },
                 onToggleLike = { viewModel.toggleLike(it) },
-                onToggleWatched = { if (s.item.watchedAt == null) markDayFor = emptyList() else viewModel.toggleWatched() },
+                onToggleWatched = {
+                    markingAgain = false
+                    if (s.item.watchedAt == null) markDayFor = emptyList() else viewModel.toggleWatched()
+                },
+                onMarkAgain = { markingAgain = true; markDayFor = emptyList() },
                 onToggleEpisodeWatched = onToggleEpisodeWatched,
+                onMarkEpisodeAgain = onMarkEpisodeAgain,
                 onAddEpisodeToList = { episodeId -> listPickerTarget = episodeId },
                 onToggleEpisodeWatchlist = onToggleEpisodeWatchlist,
                 onTrailerLaunch = { viewModel.reportTrailerLaunch() },
@@ -245,7 +255,8 @@ fun DetailScreen(
                 today = remember(asking) { viewModel.today() },
                 onToday = {
                     markDayFor = null
-                    if (ids == null) viewModel.toggleWatched() else viewModel.toggleEpisodeWatched(ids, true)
+                    if (markingAgain) viewModel.markAgainToday(ids)
+                    else if (ids == null) viewModel.toggleWatched() else viewModel.toggleEpisodeWatched(ids, true)
                 },
                 onDay = { day ->
                     viewModel.markWatchedOn(ids, day).also { if (it != MarkOutcome.InFuture) markDayFor = null }
@@ -282,7 +293,9 @@ private fun DetailContent(
     onOpenListPicker: () -> Unit,
     onToggleLike: (Boolean) -> Unit,
     onToggleWatched: () -> Unit,
+    onMarkAgain: () -> Unit,
     onToggleEpisodeWatched: (List<String>, Boolean) -> Unit,
+    onMarkEpisodeAgain: (List<String>) -> Unit,
     onAddEpisodeToList: (String) -> Unit,
     onToggleEpisodeWatchlist: (String) -> Unit,
     onTrailerLaunch: () -> Unit,
@@ -470,6 +483,7 @@ private fun DetailContent(
                     onOpenListPicker = onOpenListPicker,
                     onToggleLike = onToggleLike,
                     onToggleWatched = onToggleWatched,
+                    onMarkAgain = onMarkAgain,
                     onTrailerLaunch = onTrailerLaunch,
                     onPlayTrailer = onPlayTrailer,
                     playFocus = playFocus,
@@ -519,6 +533,7 @@ private fun DetailContent(
                     episodeResume = s.episodeResume,
                     onPlayEpisode = onPlayEpisode,
                     onToggleEpisodeWatched = onToggleEpisodeWatched,
+                    onMarkEpisodeAgain = onMarkEpisodeAgain,
                     onAddEpisodeToList = onAddEpisodeToList,
                     watchlist = watchlist,
                     onToggleEpisodeWatchlist = onToggleEpisodeWatchlist,
@@ -592,6 +607,7 @@ internal fun DetailActions(
     onOpenListPicker: () -> Unit,
     onToggleLike: (Boolean) -> Unit,
     onToggleWatched: () -> Unit,
+    onMarkAgain: () -> Unit = {},
     onTrailerLaunch: () -> Unit,
     onPlayTrailer: (extraId: String) -> Unit,
     /** Play's requester: where the page gives it the focus. */
@@ -599,13 +615,15 @@ internal fun DetailActions(
 ) {
     val watched = item.watchedAt != null
     val trailer = trailerChoice(item)
-    val order = remember(canResume, trailer != null, playFocus) {
+    val order = remember(canResume, trailer != null, playFocus, watched) {
         ReadingOrder(
             buildList {
                 add("play")
                 if (canResume) add("start over")
                 if (trailer != null) add("trailer")
-                addAll(listOf("watchlist", "lists", "watched", "liked"))
+                addAll(listOf("watchlist", "lists", "watched"))
+                if (watched) add("mark again")
+                add("liked")
             },
             requester = { key -> if (key == "play" && playFocus != null) playFocus else FocusRequester() },
         )
@@ -684,6 +702,8 @@ internal fun DetailActions(
             listsModifier = Modifier.inWrappingRow(order, "lists"),
         )
         WatchedToggle(watched = watched, onToggle = onToggleWatched, modifier = Modifier.inWrappingRow(order, "watched"))
+        // Marked: another viewing can be logged by hand (16.C30).
+        if (watched) MarkAgainButton(onClick = onMarkAgain, modifier = Modifier.inWrappingRow(order, "mark again"))
         LikedToggle(liked = liked, onToggle = { onToggleLike(!liked) }, modifier = Modifier.inWrappingRow(order, "liked"))
     }
 }
@@ -911,6 +931,7 @@ private fun EpisodesBlock(
     episodeResume: Map<String, EpisodeResume>,
     onPlayEpisode: (String) -> Unit,
     onToggleEpisodeWatched: (List<String>, Boolean) -> Unit,
+    onMarkEpisodeAgain: (List<String>) -> Unit,
     onAddEpisodeToList: (String) -> Unit,
     watchlist: Set<String>,
     onToggleEpisodeWatchlist: (String) -> Unit,
@@ -953,6 +974,7 @@ private fun EpisodesBlock(
                 episodeResume = episodeResume,
                 onPlayEpisode = onPlayEpisode,
                 onToggleEpisodeWatched = onToggleEpisodeWatched,
+                onMarkEpisodeAgain = onMarkEpisodeAgain,
                 onAddEpisodeToList = onAddEpisodeToList,
                 watchlist = watchlist,
                 onToggleEpisodeWatchlist = onToggleEpisodeWatchlist,
@@ -972,6 +994,7 @@ private fun SeasonSection(
     episodeResume: Map<String, EpisodeResume>,
     onPlayEpisode: (String) -> Unit,
     onToggleEpisodeWatched: (List<String>, Boolean) -> Unit,
+    onMarkEpisodeAgain: (List<String>) -> Unit,
     onAddEpisodeToList: (String) -> Unit,
     watchlist: Set<String>,
     onToggleEpisodeWatchlist: (String) -> Unit,
@@ -1049,6 +1072,7 @@ private fun SeasonSection(
                     // Watched is the file's: any of its episodes marked means
                     // the file is, and a press marks or un-marks them all.
                     onToggleWatched = { onToggleEpisodeWatched(entry.ids, entry.held.none { it.watchedAt != null }) },
+                    onMarkAgain = { onMarkEpisodeAgain(entry.ids) },
                     onAddToList = { onAddEpisodeToList(ep.id) },
                     inWatchlist = ep.id in watchlist,
                     onToggleWatchlist = { onToggleEpisodeWatchlist(ep.id) },
@@ -1084,6 +1108,8 @@ internal fun EpisodeRow(
     resume: EpisodeResume?,
     onClick: () -> Unit,
     onToggleWatched: () -> Unit,
+    /** Another viewing of a marked episode (16.C30). */
+    onMarkAgain: () -> Unit = {},
     /** The "⌄" of its add to list: the list picker, for this episode. */
     onAddToList: () -> Unit,
     /** The episode is in the Watchlist: its bookmark's state. */
@@ -1263,6 +1289,7 @@ internal fun EpisodeRow(
         // The row's actions line: watched, then add to list - the same
         // controls as the title page's, at its size.
         WatchedToggle(watched = watched, onToggle = onToggleWatched)
+        if (watched) MarkAgainButton(onClick = onMarkAgain)
         AddToListControl(inWatchlist = inWatchlist, onToggleWatchlist = onToggleWatchlist, onChooseLists = onAddToList)
     }
 }

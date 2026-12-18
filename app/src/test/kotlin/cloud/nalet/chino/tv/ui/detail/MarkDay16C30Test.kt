@@ -304,4 +304,88 @@ class MarkDay16C30Test {
         compose.waitUntil(5_000) { sent.isNotEmpty() }
         assertEquals(listOf("POST e2 tz=Europe/Zurich on=2026-12-16"), sent.toList())
     }
+    private fun markAgainShown(): Boolean = compose.onAllNodes(hasContentDescription("mark again")).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun `16C30 mark again is shown only on a title that is marked`() {
+        show("m1")
+        assertEquals(false, markAgainShown())
+        markTitle()
+        focusAndPress(hasText("Today"))
+        compose.waitUntil(5_000) { markAgainShown() }
+    }
+
+    @Test
+    fun `16C30 mark again asks the same question, Today sends the plain call and the mark stays on`() {
+        watched += "m1"
+        show("m1")
+        focusAndPress(hasContentDescription("mark again"))
+        assertEquals(true, exists("When did you watch it?"))
+        assertEquals(true, exists("choose a day"))
+        assertEquals(emptyList<String>(), sent.toList())
+        focusAndPress(hasText("Today"))
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        assertEquals(listOf("POST m1"), sent.toList())
+        compose.waitUntil(5_000) { !exists("When did you watch it?") }
+        assertNotNull(title().watchedAt)
+        assertEquals(true, markAgainShown())
+    }
+
+    @Test
+    fun `16C30 mark again with a chosen day sends the dated call, the mark stays on`() {
+        watched += "m1"
+        show("m1")
+        focusAndPress(hasContentDescription("mark again"))
+        focusAndPress(hasText("choose a day"))
+        key(Key.DirectionDown)
+        focusAndPress(hasText("mark as watched"))
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        assertEquals(listOf("POST m1 tz=Europe/Zurich on=2026-12-16"), sent.toList())
+        compose.waitUntil(5_000) { !exists("When did you watch it?") }
+        assertNotNull(title().watchedAt)
+    }
+
+    @Test
+    fun `16C30 mark again refuses a later day as a first mark does, and the mark stays on`() {
+        watched += "m1"
+        refuse = future400()
+        show("m1")
+        focusAndPress(hasContentDescription("mark again"))
+        focusAndPress(hasText("choose a day"))
+        focusAndPress(hasText("mark as watched"))
+        compose.waitUntil(5_000) { exists("A day can't be later than today.") }
+        assertEquals(true, exists("When did you watch it?"))
+        assertNotNull(title().watchedAt)
+    }
+
+    @Test
+    fun `16C30 mark again cancel changes nothing, and the watched control still only takes the mark off`() {
+        watched += "m1"
+        show("m1")
+        focusAndPress(hasContentDescription("mark again"))
+        focusAndPress(hasText("cancel"))
+        assertEquals(false, exists("When did you watch it?"))
+        assertEquals(emptyList<String>(), sent.toList())
+        assertNotNull(title().watchedAt)
+        focusAndPress(hasContentDescription("watched"))
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        assertEquals(listOf("DELETE m1"), sent.toList())
+        assertEquals(false, exists("When did you watch it?"))
+        assertNull(title().watchedAt)
+        assertEquals(false, markAgainShown())
+    }
+
+    @Test
+    fun `16C30 mark again on an episode row asks and sends for that episode`() {
+        watched += "e2"
+        show("s1")
+        compose.waitUntil(5_000) { markAgainShown() }
+        assertEquals(1, compose.onAllNodes(hasContentDescription("mark again")).fetchSemanticsNodes().size)
+        focusAndPress(hasContentDescription("mark again"))
+        assertEquals(true, exists("When did you watch it?"))
+        focusAndPress(hasText("Today"))
+        compose.waitUntil(5_000) { sent.isNotEmpty() }
+        assertEquals(listOf("POST e2"), sent.toList())
+        assertEquals(true, markAgainShown())
+    }
 }
