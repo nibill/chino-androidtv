@@ -158,7 +158,15 @@ fun DetailScreen(
     val watchlist by viewModel.watchlist.collectAsState()
     // The episode rows' callbacks, made once: a change of the Watchlist or of
     // one episode redraws that episode's row, not every row of the season.
-    val onToggleEpisodeWatched = remember(viewModel) { { ids: List<String>, watched: Boolean -> viewModel.toggleEpisodeWatched(ids, watched) } }
+    // Marking asks for a day (16.C30); taking a mark off stays one action.
+    // Non-null while the question is open: the episode row's file's ids, or
+    // an empty list for the title.
+    var markDayFor by remember { mutableStateOf<List<String>?>(null) }
+    val onToggleEpisodeWatched = remember(viewModel) {
+        { ids: List<String>, watched: Boolean ->
+            if (watched) markDayFor = ids else viewModel.toggleEpisodeWatched(ids, false)
+        }
+    }
     val onToggleEpisodeWatchlist = remember(viewModel) { { id: String -> viewModel.toggleEpisodeWatchlist(id) } }
     val lists by viewModel.lists.collectAsState()
     val memberships by viewModel.memberships.collectAsState()
@@ -217,7 +225,7 @@ fun DetailScreen(
                 onToggleWatchlist = { viewModel.toggleWatchlist(it) },
                 onOpenListPicker = { listPickerTarget = viewModel.displayItemId },
                 onToggleLike = { viewModel.toggleLike(it) },
-                onToggleWatched = { viewModel.toggleWatched() },
+                onToggleWatched = { if (s.item.watchedAt == null) markDayFor = emptyList() else viewModel.toggleWatched() },
                 onToggleEpisodeWatched = onToggleEpisodeWatched,
                 onAddEpisodeToList = { episodeId -> listPickerTarget = episodeId },
                 onToggleEpisodeWatchlist = onToggleEpisodeWatchlist,
@@ -227,6 +235,22 @@ fun DetailScreen(
                 onPlayEpisode = onPlayEpisode,
                 onSimilarSelected = onSimilarSelected,
                 onPersonSelected = onPersonSelected,
+            )
+        }
+        // "When did you watch it?": Today marks as it always did.
+        val asking = markDayFor
+        if (asking != null && state is DetailUiState.Ready) {
+            val ids = asking.takeIf { it.isNotEmpty() }
+            MarkDayDialog(
+                today = remember(asking) { viewModel.today() },
+                onToday = {
+                    markDayFor = null
+                    if (ids == null) viewModel.toggleWatched() else viewModel.toggleEpisodeWatched(ids, true)
+                },
+                onDay = { day ->
+                    viewModel.markWatchedOn(ids, day).also { if (it != MarkOutcome.InFuture) markDayFor = null }
+                },
+                onDismiss = { markDayFor = null },
             )
         }
         // Add-to-list picker — floats over the page (player MenuPopover idiom).

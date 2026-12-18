@@ -230,6 +230,19 @@ interface ChinoApi {
         @Tag account: RequestAccount,
     )
 
+    /** Marks the item as watched on a day the viewer names (16.C30): the
+     *  server records the viewing at noon of [body]'s day in the zone [tz]
+     *  (the TV's), and a title already marked gets another viewing. 400 with
+     *  `watched_on_in_future` for a later day than today there. */
+    @POST("v1/me/items/{id}/watched")
+    suspend fun postWatchedOn(
+        @Path("id") id: String,
+        @Query("tz") tz: String,
+        @Body body: WatchedOnBody,
+        /** As [postProgress]'s. */
+        @Tag account: RequestAccount,
+    )
+
     /** Un-marks the item as watched — clears the server-side watched_history
      *  row so watched_at becomes null again. Mirrors web's useWatchedToggle
      *  DELETE branch. Drives the detail watched TOGGLE (un-watch) + the
@@ -927,3 +940,7 @@ data class ViewingMonth(val month: String, val count: Int)
 
 @Serializable
 data class ViewingMonths(val months: List<ViewingMonth> = emptyList())
+
+/** The body of [ChinoApi.postWatchedOn]: the day, `YYYY-MM-DD`. */
+@Serializable
+data class WatchedOnBody(@SerialName("watched_on") val watchedOn: String)
