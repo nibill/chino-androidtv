@@ -14,6 +14,7 @@ import cloud.nalet.chino.tv.data.api.Season
 import cloud.nalet.chino.tv.data.auth.StreamTokenManager
 import cloud.nalet.chino.tv.data.telemetry.Telemetry
 import cloud.nalet.chino.tv.data.model.Item
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -22,7 +23,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.TimeZone
 import cloud.nalet.chino.tv.data.api.LoadFailure
+import cloud.nalet.chino.tv.data.api.WatchedOnBody
 import cloud.nalet.chino.tv.data.api.loadFailureOf
 
 /** In-progress playback state for one episode row, extracted from the
@@ -81,6 +85,11 @@ class DetailViewModel(
      *  it goes out under ([RequestAccount]). Blocking, so it is read off the
      *  main thread. */
     openedFor: () -> String?,
+    /** The TV's time zone: a day chosen for a mark is the day there, and
+     *  the server records the viewing at noon of it (16.C30). */
+    private val zone: String = TimeZone.getDefault().id,
+    /** Now, for the day "today" is. */
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     /** The account the screen was opened for, read once off the main thread:
@@ -463,6 +472,55 @@ class DetailViewModel(
                 val account = writesUnder.account() ?: return@runCatching
                 if (next) api.postWatched(id, account) else api.deleteWatched(id, account)
             }
+        }
+    }
+
+    /** Today where the TV is: the last day a mark can be given. */
+    fun today(): Day {
+        val c = Calendar.getInstance(TimeZone.getTimeZone(zone)).apply { timeInMillis = now() }
+        return Day(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+    }
+
+    /** Marks as watched on [day] (16.C30), waiting for the server's answer:
+     *  it can refuse a day ([MarkOutcome.InFuture]) and the page shows what
+     *  it holds only once it took it. [ids] are an episode row's file's
+     *  episodes, its holder first; null marks the title. A title already
+     *  marked gets another viewing, a rewatch, from the server. */
+    suspend fun markWatchedOn(ids: List<String>?, day: Day): MarkOutcome {
+        val ready = _state.value as? DetailUiState.Ready ?: return MarkOutcome.Failed
+        val holder = ids?.firstOrNull() ?: ready.item.id
+        telemetry.event(
+            if (ids == null) "watched_toggle" else "episode_watched_toggle",
+            itemId = holder,
+            extra = mapOf("watched" to "true", "day" to "chosen"),
+        )
+        val outcome = try {
+            val account = writesUnder.account() ?: return MarkOutcome.Failed
+            api.postWatchedOn(holder, zone, WatchedOnBody(day.toString()), account)
+            MarkOutcome.Done
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: retrofit2.HttpException) {
+            val body = runCatching { e.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+            if (e.code() == 400 && "watched_on_in_future" in body) MarkOutcome.InFuture else MarkOutcome.Failed
+        } catch (e: Exception) {
+            MarkOutcome.Failed
+        }
+        if (outcome == MarkOutcome.Done) showMarked(ids)
+        return outcome
+    }
+
+    /** The page as marked: the title's or the file's episodes' green check. */
+    private fun showMarked(ids: List<String>?) {
+        val ready = _state.value as? DetailUiState.Ready ?: return
+        _state.value = if (ids == null) {
+            ready.copy(item = ready.item.copy(watchedAt = "now"))
+        } else {
+            ready.copy(
+                seasons = ready.seasons.map { season ->
+                    season.copy(episodes = season.episodes.map { ep -> if (ep.id in ids) ep.copy(watchedAt = "now") else ep })
+                },
+            )
         }
     }
 
